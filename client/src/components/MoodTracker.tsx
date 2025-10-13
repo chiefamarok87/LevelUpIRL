@@ -1,30 +1,28 @@
 import { useState, useEffect } from "react";
-import { Smile, Frown, Meh, Zap, Brain, Coffee, AlertCircle } from "lucide-react";
+import { Smile, Frown, Meh, Heart, Zap, PartyPopper, CloudRain } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 const moods = [
-  { value: "calm", label: "Calm", icon: Brain, color: "text-blue-500", xp: 10 },
-  { value: "focused", label: "Focused", icon: Zap, color: "text-purple-500", xp: 10 },
-  { value: "happy", label: "Happy", icon: Smile, color: "text-yellow-500", xp: 15 },
-  { value: "motivated", label: "Motivated", icon: Coffee, color: "text-green-500", xp: 15 },
-  { value: "stressed", label: "Stressed", icon: AlertCircle, color: "text-orange-500", xp: 0 },
-  { value: "tired", label: "Tired", icon: Meh, color: "text-gray-500", xp: 0 },
+  { value: "great", label: "Great", icon: PartyPopper, color: "text-green-500", xp: 30 },
+  { value: "happy", label: "Happy", icon: Smile, color: "text-green-400", xp: 20 },
+  { value: "energized", label: "Energized", icon: Zap, color: "text-yellow-500", xp: 25 },
+  { value: "grateful", label: "Grateful", icon: Heart, color: "text-pink-500", xp: 25 },
+  { value: "okay", label: "Okay", icon: Meh, color: "text-blue-500", xp: 10 },
+  { value: "tired", label: "Tired", icon: CloudRain, color: "text-gray-500", xp: 5 },
   { value: "frustrated", label: "Frustrated", icon: Frown, color: "text-red-500", xp: 0 },
 ];
 
-export default function MoodTracker() {
+interface MoodTrackerProps {
+  todayMood: any;
+  onSaveMood: (data: { mood: string; emotionalXP: number; moodDate: string }) => void;
+}
+
+export default function MoodTracker({ todayMood, onSaveMood }: MoodTrackerProps) {
   const { toast } = useToast();
   const today = new Date().toISOString().split('T')[0];
   const [selectedMood, setSelectedMood] = useState<string>("");
-
-  const { data: todayMood } = useQuery<any>({
-    queryKey: ['/api/moods', today],
-  });
 
   useEffect(() => {
     if (todayMood) {
@@ -32,68 +30,51 @@ export default function MoodTracker() {
     }
   }, [todayMood]);
 
-  const saveMoodMutation = useMutation({
-    mutationFn: async (moodValue: string) => {
-      const mood = moods.find(m => m.value === moodValue);
-      const res = await apiRequest('POST', '/api/moods', {
-        mood: moodValue,
-        emotionalXP: mood?.xp || 0,
-        moodDate: today,
-      });
-      return res.json();
-    },
-    onSuccess: (data: any) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/moods', today] });
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-      
-      const mood = moods.find(m => m.value === data.mood);
-      if (mood && mood.xp > 0) {
-        toast({
-          title: "Mood saved!",
-          description: `+${mood.xp} Emotional XP for positive vibes!`,
-        });
-      } else {
-        toast({
-          title: "Mood saved",
-          description: "We're here for you. Keep going! 💪",
-        });
-      }
-    },
-  });
+  const handleMoodSelect = async (moodValue: string) => {
+    const mood = moods.find(m => m.value === moodValue);
+    if (!mood) return;
 
-  const handleMoodSelect = (moodValue: string) => {
     setSelectedMood(moodValue);
-    saveMoodMutation.mutate(moodValue);
+    onSaveMood({
+      mood: moodValue,
+      emotionalXP: mood.xp,
+      moodDate: today,
+    });
+
+    toast({
+      title: "Mood saved!",
+      description: `You earned ${mood.xp} emotional XP! 🌟`,
+    });
   };
 
   return (
     <Card className="p-6">
       <div className="space-y-4">
-        <div>
-          <h3 className="text-lg font-semibold mb-1">How are you feeling today?</h3>
-          <p className="text-sm text-muted-foreground">Positive moods earn bonus XP!</p>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-chart-3/20 flex items-center justify-center">
+            <Heart className="w-5 h-5 text-chart-3" />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold">How are you feeling today?</h3>
+            <p className="text-sm text-muted-foreground">Track your mood & earn emotional XP</p>
+          </div>
         </div>
-        
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {moods.map((mood) => {
             const Icon = mood.icon;
             const isSelected = selectedMood === mood.value;
-            
             return (
               <Button
                 key={mood.value}
                 variant={isSelected ? "default" : "outline"}
-                className={`h-auto flex-col gap-2 py-4 ${isSelected ? 'ring-2 ring-primary' : ''}`}
+                className="h-auto py-3 flex-col gap-2"
                 onClick={() => handleMoodSelect(mood.value)}
                 data-testid={`button-mood-${mood.value}`}
               >
-                <Icon className={`w-6 h-6 ${isSelected ? 'text-primary-foreground' : mood.color}`} />
+                <Icon className={`w-6 h-6 ${isSelected ? '' : mood.color}`} />
                 <span className="text-sm">{mood.label}</span>
-                {mood.xp > 0 && (
-                  <Badge variant="secondary" className="text-xs">
-                    +{mood.xp} XP
-                  </Badge>
-                )}
+                <span className="text-xs opacity-70">+{mood.xp}XP</span>
               </Button>
             );
           })}

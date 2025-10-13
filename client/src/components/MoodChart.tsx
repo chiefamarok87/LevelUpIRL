@@ -1,28 +1,27 @@
-import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
 import { TrendingUp } from "lucide-react";
+import { Card } from "@/components/ui/card";
 
 const moodColors: Record<string, string> = {
-  calm: "bg-blue-500",
-  focused: "bg-purple-500",
-  happy: "bg-yellow-500",
-  motivated: "bg-green-500",
-  stressed: "bg-orange-500",
+  great: "bg-green-500",
+  happy: "bg-green-400",
+  energized: "bg-yellow-500",
+  grateful: "bg-pink-500",
+  okay: "bg-blue-500",
   tired: "bg-gray-500",
   frustrated: "bg-red-500",
 };
 
-export default function MoodChart() {
-  const { data: recentMoods = [] } = useQuery<any[]>({
-    queryKey: ['/api/moods/recent/7'],
-  });
+interface MoodChartProps {
+  moods: any[];
+}
 
+export default function MoodChart({ moods }: MoodChartProps) {
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleDateString('en-US', { weekday: 'short' });
   };
 
-  if (!Array.isArray(recentMoods) || recentMoods.length === 0) {
+  if (!Array.isArray(moods) || moods.length === 0) {
     return null;
   }
 
@@ -40,20 +39,18 @@ export default function MoodChart() {
         </div>
 
         <div className="space-y-2">
-          {[...recentMoods].reverse().map((mood) => (
+          {[...moods].reverse().map((mood) => (
             <div key={mood.id} className="flex items-center gap-3">
               <span className="text-xs text-muted-foreground w-12">{formatDate(mood.moodDate)}</span>
               <div className="flex-1 h-8 rounded-lg bg-muted/50 overflow-hidden">
                 <div
-                  className={`h-full ${moodColors[mood.mood] || 'bg-gray-400'} flex items-center px-3`}
-                  style={{ width: '100%' }}
+                  className={`h-full ${moodColors[mood.mood] || 'bg-gray-500'} flex items-center px-3`}
+                  style={{ width: `${(mood.emotionalXP / 30) * 100}%` }}
                 >
                   <span className="text-xs font-medium text-white capitalize">{mood.mood}</span>
                 </div>
               </div>
-              {mood.emotionalXP > 0 && (
-                <span className="text-xs font-mono text-chart-3">+{mood.emotionalXP} XP</span>
-              )}
+              <span className="text-xs font-mono text-muted-foreground w-12">+{mood.emotionalXP}XP</span>
             </div>
           ))}
         </div>

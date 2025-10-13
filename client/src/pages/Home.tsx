@@ -1,9 +1,12 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { Flame, Trophy, Target, LogOut } from "lucide-react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserData } from "@/hooks/useUserData";
+import { useHabits } from "@/hooks/useHabits";
+import { useCompletions } from "@/hooks/useCompletions";
+import { useRecentMoods, useMood } from "@/hooks/useMoods";
+import { useRecentReflections, useReflection } from "@/hooks/useReflections";
 import Header from "@/components/Header";
 import LevelDisplay from "@/components/LevelDisplay";
 import XPProgressBar from "@/components/XPProgressBar";
@@ -19,80 +22,43 @@ import { Button } from "@/components/ui/button";
 
 export default function Home() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { isAuthenticated } = useAuth();
   const today = new Date().toISOString().split('T')[0];
 
+  const { user, checkStreak, refreshGuestUser } = useUserData();
+  const { habits, createHabit } = useHabits();
+  const { completions, completeHabit } = useCompletions(today, refreshGuestUser);
+  
+  // Mood data - centralized here
+  const { moods: recentMoods, refresh: refreshRecentMoods } = useRecentMoods();
+  const { mood: todayMood, saveMood } = useMood(today, refreshGuestUser, refreshRecentMoods);
+  
+  // Reflection data - centralized here
+  const { reflections: recentReflections, refresh: refreshRecentReflections } = useRecentReflections();
+  const { reflection: todayReflection, saveReflection } = useReflection(today, refreshRecentReflections);
+
   // Check streak on mount
-  const checkStreakMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/streak/check');
-      return res.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-    },
-  });
-
   useEffect(() => {
-    checkStreakMutation.mutate();
+    checkStreak();
   }, []);
-
-  // Fetch habits
-  const { data: habits = [] } = useQuery<any[]>({
-    queryKey: ['/api/habits'],
-  });
-
-  // Fetch today's completions
-  const { data: completions = [] } = useQuery<any[]>({
-    queryKey: ['/api/completions', today],
-  });
-
-  // Create habit mutation
-  const createHabitMutation = useMutation({
-    mutationFn: async (habitData: { title: string; xpValue: number; icon: string }) => {
-      const res = await apiRequest('POST', '/api/habits', habitData);
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/habits'] });
-      toast({
-        title: "Habit created!",
-        description: "Start earning XP by completing it daily.",
-      });
-    },
-  });
-
-  // Complete habit mutation
-  const completeHabitMutation = useMutation({
-    mutationFn: async ({ habitId, xpValue, isCompleted }: { habitId: string; xpValue: number; isCompleted: boolean }) => {
-      if (isCompleted) {
-        // Delete completion
-        await apiRequest('DELETE', `/api/completions/${habitId}/${today}`);
-      } else {
-        // Create completion
-        const res = await apiRequest('POST', '/api/completions', {
-          habitId,
-          completedDate: today,
-          xpEarned: xpValue,
-        });
-        return res.json();
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/completions', today] });
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-    },
-  });
 
   const handleCompleteHabit = (id: string) => {
     const habit = habits.find((h: any) => h.id === id);
     if (!habit) return;
 
     const isCompleted = completions.some((c: any) => c.habitId === id);
-    completeHabitMutation.mutate({
+    completeHabit({
       habitId: id,
       xpValue: habit.xpValue,
       isCompleted,
+    });
+  };
+
+  const handleCreateHabit = (data: { title: string; xpValue: number; icon: string }) => {
+    createHabit(data);
+    toast({
+      title: "Habit created!",
+      description: "Start earning XP by completing it daily.",
     });
   };
 
@@ -119,27 +85,41 @@ export default function Home() {
       <Header />
       
       <main className="container mx-auto px-4 md:px-6 lg:px-8 py-8 space-y-8">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-3xl md:text-4xl font-bold font-display">Welcome back, {user?.firstName || 'Hero'}!</h1>
+            <h1 className="text-3xl md:text-4xl font-bold font-display">
+              Welcome back, {user?.firstName || 'Hero'}!
+              {!isAuthenticated && <span className="text-muted-foreground text-base ml-2">(Guest Mode)</span>}
+            </h1>
             <p className="text-muted-foreground">Let's level up your day 🚀</p>
           </div>
-          <Button
-            variant="outline"
-            onClick={() => window.location.href = '/api/logout'}
-            data-testid="button-logout"
-            className="gap-2"
-          >
-            <LogOut className="w-4 h-4" />
-            Logout
-          </Button>
+          {isAuthenticated ? (
+            <Button
+              variant="outline"
+              onClick={() => window.location.href = '/api/logout'}
+              data-testid="button-logout"
+              className="gap-2"
+            >
+              <LogOut className="w-4 h-4" />
+              Logout
+            </Button>
+          ) : (
+            <Button
+              onClick={() => window.location.href = '/api/login'}
+              data-testid="button-login"
+              className="gap-2"
+            >
+              <Trophy className="w-4 h-4" />
+              Login to Save Progress
+            </Button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-3xl font-bold font-display">Today's Habits</h2>
-              <CreateHabitDialog onCreateHabit={(data) => createHabitMutation.mutate(data)} />
+              <CreateHabitDialog onCreateHabit={handleCreateHabit} />
             </div>
 
             {habitsWithCompletion.length === 0 ? (
@@ -159,8 +139,15 @@ export default function Home() {
               </div>
             )}
 
-            <MoodTracker />
-            <ReflectionLog />
+            <MoodTracker 
+              todayMood={todayMood}
+              onSaveMood={saveMood}
+            />
+            <ReflectionLog 
+              todayReflection={todayReflection}
+              recentReflections={recentReflections}
+              onSaveReflection={saveReflection}
+            />
             <DailyQuote />
             <SupportSection />
           </div>
@@ -203,7 +190,7 @@ export default function Home() {
               />
             </div>
 
-            <MoodChart />
+            <MoodChart moods={recentMoods} />
           </div>
         </div>
       </main>
