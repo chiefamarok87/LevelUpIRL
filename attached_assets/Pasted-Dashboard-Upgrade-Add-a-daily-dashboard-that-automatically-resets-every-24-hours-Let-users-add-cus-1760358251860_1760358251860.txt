@@ -1,0 +1,75 @@
+Dashboard Upgrade
+
+Add a daily dashboard that automatically resets every 24 hours.
+Let users add custom tasks (like “Workout,” “Cooked at home,” “Didn’t overspend,” “Gametime under 2 hours”).
+When they tap “Complete,” add XP to their total.
+Show a “Level” bar that fills as XP increases.
+Save their XP progress in local storage so it stays when they reload.
+
+⸻
+
+🎨 2. Theme & Design
+
+Add a clean, dark mode design that feels like a calm gaming interface.
+Use a simple font, glowing accent colors (blue or green tones), and smooth buttons.
+Make the dashboard centered and responsive for mobile and desktop.
+Include a cool “Level Up IRL” logo at the top with subtle animation.
+
+⸻
+
+🔐 3. Login / Save System
+
+Add an optional login system using Replit’s built-in Auth or email-based sign-in.
+Let users create an account so their XP, streaks, and moods save online.
+If not logged in, use local storage instead.
+
+⸻
+
+🕹️ 4. Streaks & Levels
+
+Add a streak tracker that counts how many consecutive days the user logs in and completes at least one task.
+If a user misses a day, the streak resets.
+Show a “Level” number that increases every 1,000 XP.
+Add a progress bar for XP-to-next-level.
+
+⸻
+
+💭 EMOTIONAL TRACKER FOLLOW-UPS
+
+🧠 5. Mood Tracker Integration
+
+Add a section where users can select or record their mood for the day — options like:
+“Calm,” “Focused,” “Stressed,” “Tired,” “Motivated,” “Happy,” “Frustrated.”
+Store the chosen mood in local storage (or linked to their account).
+Display a simple weekly chart or timeline showing mood patterns over time.
+
+⸻
+
+✍️ 6. Reflection Log
+
+Add a small “Daily Reflection” box below the mood tracker.
+It lets users type 1–2 sentences about how they’re feeling or what went well today.
+Save the reflections locally so users can scroll back through previous days.
+
+⸻
+
+🔮 7. Emotional XP
+
+Add an “Emotional XP” system where positive moods (Calm, Happy, Focused) give small XP bonuses.
+Negative moods (Tired, Stressed, Angry) don’t penalize but encourage reflection.
+The idea: growth through awareness, not perfection.
+
+⸻
+
+🌙 8. Daily Boost
+
+Add a “Daily Boost” section that shows a motivational quote or affirmation when the user logs in.
+Rotate quotes randomly each day.
+Make the style minimal but warm — maybe a small icon (like a heart or spark).
+
+⸻
+
+🪙 9. Future Monetization Prompt
+
+Add a “Support the Project” button that opens a section for future monetization ideas (Patreon, merch, or premium version).
+Keep it simple — just a placeholder now.
