@@ -17,7 +17,7 @@ import CreateHabitDialog from "@/components/CreateHabitDialog";
 import MoodTracker from "@/components/MoodTracker";
 import ReflectionLog from "@/components/ReflectionLog";
 import MoodChart from "@/components/MoodChart";
-import GamingScheduler from "@/components/GamingScheduler";
+import LifeScheduler from "@/components/LifeScheduler";
 import SupportSection from "@/components/SupportSection";
 import { Button } from "@/components/ui/button";
 
@@ -140,7 +140,7 @@ export default function Home() {
               </div>
             )}
 
-            <GamingScheduler />
+            <LifeScheduler />
             <MoodTracker 
               todayMood={todayMood}
               onSaveMood={saveMood}
