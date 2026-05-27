@@ -4,15 +4,16 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
-// All moods earn XP — honesty about how you feel is always worth acknowledging
+// Every mood earns the same XP — all feelings are valid and worth acknowledging
+const MOOD_XP = 20;
 const moods = [
-  { value: "great", label: "Great", icon: PartyPopper, color: "text-green-500", xp: 30 },
-  { value: "happy", label: "Happy", icon: Smile, color: "text-green-400", xp: 25 },
-  { value: "energized", label: "Energized", icon: Zap, color: "text-yellow-500", xp: 25 },
-  { value: "grateful", label: "Grateful", icon: Heart, color: "text-pink-500", xp: 25 },
-  { value: "okay", label: "Okay", icon: Meh, color: "text-blue-500", xp: 15 },
-  { value: "tired", label: "Tired", icon: CloudRain, color: "text-gray-400", xp: 15 },
-  { value: "frustrated", label: "Frustrated", icon: Frown, color: "text-orange-400", xp: 15 },
+  { value: "great",      label: "Great",      icon: PartyPopper, color: "text-green-500",  xp: MOOD_XP },
+  { value: "happy",      label: "Happy",      icon: Smile,       color: "text-green-400",  xp: MOOD_XP },
+  { value: "energized",  label: "Energized",  icon: Zap,         color: "text-yellow-500", xp: MOOD_XP },
+  { value: "grateful",   label: "Grateful",   icon: Heart,       color: "text-pink-500",   xp: MOOD_XP },
+  { value: "okay",       label: "Okay",       icon: Meh,         color: "text-blue-500",   xp: MOOD_XP },
+  { value: "tired",      label: "Tired",      icon: CloudRain,   color: "text-gray-400",   xp: MOOD_XP },
+  { value: "frustrated", label: "Frustrated", icon: Frown,       color: "text-orange-400", xp: MOOD_XP },
 ];
 
 interface MoodTrackerProps {
