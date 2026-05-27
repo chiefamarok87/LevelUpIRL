@@ -7,16 +7,21 @@ import * as guestStorage from "@/lib/guestStorage";
 export function useUserData() {
   const { isAuthenticated, user: backendUser } = useAuth();
   const [guestUser, setGuestUser] = useState<any>(null);
+  const [inRecoveryMode, setInRecoveryMode] = useState(false);
 
   const refreshGuestUser = useCallback(() => {
     if (!isAuthenticated) {
-      setGuestUser(guestStorage.getGuestUser());
+      const u = guestStorage.getGuestUser();
+      setGuestUser(u);
+      setInRecoveryMode(u.inRecoveryMode || false);
     }
   }, [isAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated) {
-      setGuestUser(guestStorage.getGuestUser());
+      const u = guestStorage.getGuestUser();
+      setGuestUser(u);
+      setInRecoveryMode(u.inRecoveryMode || false);
     }
   }, [isAuthenticated]);
 
@@ -28,10 +33,14 @@ export function useUserData() {
       } else {
         const updated = guestStorage.checkGuestStreak();
         setGuestUser(updated);
+        setInRecoveryMode(updated.inRecoveryMode || false);
         return updated;
       }
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
+      if (data?.inRecoveryMode !== undefined) {
+        setInRecoveryMode(data.inRecoveryMode);
+      }
       if (isAuthenticated) {
         queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
       }
@@ -41,12 +50,8 @@ export function useUserData() {
   const user = isAuthenticated ? backendUser : guestUser;
 
   return {
-    user: user || {
-      totalXP: 0,
-      currentLevel: 1,
-      currentStreak: 0,
-      firstName: 'Guest',
-    },
+    user: user || { totalXP: 0, currentLevel: 1, currentStreak: 0, firstName: 'Guest', inRecoveryMode: false },
+    inRecoveryMode: isAuthenticated ? (backendUser as any)?.inRecoveryMode ?? inRecoveryMode : inRecoveryMode,
     checkStreak: checkStreakMutation.mutate,
     refreshGuestUser,
   };

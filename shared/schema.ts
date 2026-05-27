@@ -35,6 +35,8 @@ export const users = pgTable("users", {
   currentLevel: integer("current_level").notNull().default(1),
   currentStreak: integer("current_streak").notNull().default(0),
   lastActiveDate: date("last_active_date"),
+  inRecoveryMode: boolean("in_recovery_mode").notNull().default(false),
+  recoveryUntil: date("recovery_until"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -49,14 +51,11 @@ export const habits = pgTable("habits", {
   title: text("title").notNull(),
   xpValue: integer("xp_value").notNull(),
   icon: varchar("icon").notNull().default("target"),
+  questType: varchar("quest_type").notNull().default("daily"), // 'daily' | 'side' | 'boss'
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertHabitSchema = createInsertSchema(habits).omit({
-  id: true,
-  createdAt: true,
-});
-
+export const insertHabitSchema = createInsertSchema(habits).omit({ id: true, createdAt: true });
 export type InsertHabit = z.infer<typeof insertHabitSchema>;
 export type Habit = typeof habits.$inferSelect;
 
@@ -70,11 +69,7 @@ export const dailyCompletions = pgTable("daily_completions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertDailyCompletionSchema = createInsertSchema(dailyCompletions).omit({
-  id: true,
-  createdAt: true,
-});
-
+export const insertDailyCompletionSchema = createInsertSchema(dailyCompletions).omit({ id: true, createdAt: true });
 export type InsertDailyCompletion = z.infer<typeof insertDailyCompletionSchema>;
 export type DailyCompletion = typeof dailyCompletions.$inferSelect;
 
@@ -82,17 +77,13 @@ export type DailyCompletion = typeof dailyCompletions.$inferSelect;
 export const moods = pgTable("moods", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
-  mood: varchar("mood").notNull(), // "calm", "focused", "stressed", "tired", "motivated", "happy", "frustrated"
-  emotionalXP: integer("emotional_xp").notNull().default(0), // bonus XP for positive moods
+  mood: varchar("mood").notNull(),
+  emotionalXP: integer("emotional_xp").notNull().default(0),
   moodDate: date("mood_date").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertMoodSchema = createInsertSchema(moods).omit({
-  id: true,
-  createdAt: true,
-});
-
+export const insertMoodSchema = createInsertSchema(moods).omit({ id: true, createdAt: true });
 export type InsertMood = z.infer<typeof insertMoodSchema>;
 export type Mood = typeof moods.$inferSelect;
 
@@ -105,10 +96,56 @@ export const reflections = pgTable("reflections", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertReflectionSchema = createInsertSchema(reflections).omit({
-  id: true,
-  createdAt: true,
-});
-
+export const insertReflectionSchema = createInsertSchema(reflections).omit({ id: true, createdAt: true });
 export type InsertReflection = z.infer<typeof insertReflectionSchema>;
 export type Reflection = typeof reflections.$inferSelect;
+
+// ── Social Tables ─────────────────────────────────────────────────────────
+
+// Friendships table
+export const friendships = pgTable("friendships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  senderId: varchar("sender_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  receiverId: varchar("receiver_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  status: varchar("status").notNull().default("pending"), // 'pending' | 'accepted' | 'declined'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type Friendship = typeof friendships.$inferSelect;
+
+// Groups table
+export const groups = pgTable("groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  interests: text("interests"), // comma-separated tags
+  icon: varchar("icon").notNull().default("Users"),
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertGroupSchema = createInsertSchema(groups).omit({ id: true, createdAt: true });
+export type InsertGroup = z.infer<typeof insertGroupSchema>;
+export type Group = typeof groups.$inferSelect;
+
+// Group members table
+export const groupMembers = pgTable("group_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  groupId: varchar("group_id").references(() => groups.id, { onDelete: 'cascade' }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+export type GroupMember = typeof groupMembers.$inferSelect;
+
+// Messages table (handles both DMs and group chat)
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  senderId: varchar("sender_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  recipientId: varchar("recipient_id").references(() => users.id, { onDelete: 'cascade' }),
+  groupId: varchar("group_id").references(() => groups.id, { onDelete: 'cascade' }),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type Message = typeof messages.$inferSelect;

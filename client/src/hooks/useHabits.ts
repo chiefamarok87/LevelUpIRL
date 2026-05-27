@@ -4,17 +4,17 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "./useAuth";
 import * as guestStorage from "@/lib/guestStorage";
 
+type QuestType = "daily" | "side" | "boss";
+
 export function useHabits() {
   const { isAuthenticated } = useAuth();
   const [guestHabits, setGuestHabits] = useState<any[]>([]);
 
-  // Backend query (only when authenticated)
   const backendQuery = useQuery<any[]>({
     queryKey: ['/api/habits'],
     enabled: isAuthenticated,
   });
 
-  // Guest mode
   useEffect(() => {
     if (!isAuthenticated) {
       setGuestHabits(guestStorage.getGuestHabits());
@@ -22,12 +22,15 @@ export function useHabits() {
   }, [isAuthenticated]);
 
   const createMutation = useMutation({
-    mutationFn: async (habitData: { title: string; xpValue: number; icon: string }) => {
+    mutationFn: async (habitData: { title: string; xpValue: number; icon: string; questType?: QuestType }) => {
       if (isAuthenticated) {
         const res = await apiRequest('POST', '/api/habits', habitData);
         return res.json();
       } else {
-        const newHabit = guestStorage.createGuestHabit(habitData);
+        const newHabit = guestStorage.createGuestHabit({
+          ...habitData,
+          questType: habitData.questType || 'daily',
+        });
         setGuestHabits(guestStorage.getGuestHabits());
         return newHabit;
       }

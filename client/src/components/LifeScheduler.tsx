@@ -76,7 +76,7 @@ function sortByTime(items: ScheduledItem[]) {
 }
 
 /* ── component ──────────────────────────── */
-export default function LifeScheduler() {
+export default function LifeScheduler({ onTimerComplete }: { onTimerComplete?: (xp: number, category: string) => void } = {}) {
   const { toast } = useToast();
   const [items, setItems]             = useState<ScheduledItem[]>([]);
   const [activeTimer, setActiveTimer] = useState<ActiveTimer | null>(null);
@@ -112,7 +112,10 @@ export default function LifeScheduler() {
       if (intervalRef.current) clearInterval(intervalRef.current);
       if ("Notification" in window && Notification.permission === "granted")
         new Notification(`${t.title} — time's up!`, { body: "Your scheduled session has ended. Great work staying on track!" });
-      toast({ title: `${t.title} complete!`, description: "Session ended. Keep the momentum going!" });
+      const cat = CATEGORIES.find(c => c.value === t.category);
+      const bonusXP = cat ? cat.xp : 10;
+      toast({ title: `${t.title} complete! +${bonusXP} XP`, description: "Session ended. Keep the momentum going!" });
+      onTimerComplete?.(bonusXP, t.category);
     } else setCountdown(formatCountdown(left));
   }, [toast]);
 

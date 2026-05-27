@@ -348,3 +348,78 @@
     inset: -1px;
   }
 }
+
+/* ── Floating XP Animation ───────────────────── */
+@keyframes xpFloat {
+  0%   { opacity: 1; transform: translateY(0)    scale(1);   }
+  60%  { opacity: 1; transform: translateY(-32px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-60px) scale(1.2); }
+}
+
+.xp-float {
+  animation: xpFloat 1.2s ease-out forwards;
+  position: absolute;
+  pointer-events: none;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  z-index: 50;
+  white-space: nowrap;
+}
+
+/* ── Color Themes ─────────────────────────────── */
+/* Cyberpunk: Neon yellow + hot pink accents */
+[data-theme="cyberpunk"].dark {
+  --primary:                  57 100% 50%;
+  --primary-foreground:       57 100% 5%;
+  --chart-1:                  57 100% 55%;
+  --chart-2:                  310 100% 62%;
+  --ring:                     57 100% 55%;
+  --sidebar-primary:          57 100% 50%;
+  --sidebar-primary-foreground: 57 100% 5%;
+  --sidebar-ring:             57 100% 55%;
+}
+[data-theme="cyberpunk"]:root:not(.dark) {
+  --primary:                  57 90% 38%;
+  --primary-foreground:       57 90% 98%;
+  --chart-1:                  57 90% 40%;
+  --chart-2:                  310 80% 45%;
+  --ring:                     57 90% 40%;
+}
+
+/* Matrix: Green vibes */
+[data-theme="neon"].dark {
+  --primary:                  142 75% 42%;
+  --primary-foreground:       142 75% 98%;
+  --chart-1:                  142 75% 50%;
+  --chart-2:                  165 75% 40%;
+  --ring:                     142 75% 50%;
+  --sidebar-primary:          142 75% 42%;
+  --sidebar-primary-foreground: 142 75% 98%;
+  --sidebar-ring:             142 75% 50%;
+}
+[data-theme="neon"]:root:not(.dark) {
+  --primary:                  142 65% 32%;
+  --primary-foreground:       142 65% 98%;
+  --chart-1:                  142 65% 35%;
+  --chart-2:                  165 65% 30%;
+  --ring:                     142 65% 35%;
+}
+
+/* Midnight: Indigo + violet */
+[data-theme="midnight"].dark {
+  --primary:                  252 90% 65%;
+  --primary-foreground:       252 90% 98%;
+  --chart-1:                  252 90% 65%;
+  --chart-2:                  282 80% 60%;
+  --ring:                     252 90% 65%;
+  --sidebar-primary:          252 90% 60%;
+  --sidebar-primary-foreground: 252 90% 98%;
+  --sidebar-ring:             252 90% 65%;
+}
+[data-theme="midnight"]:root:not(.dark) {
+  --primary:                  252 80% 50%;
+  --primary-foreground:       252 80% 98%;
+  --chart-1:                  252 80% 52%;
+  --chart-2:                  282 70% 45%;
+  --ring:                     252 80% 52%;
+}
