@@ -6,6 +6,7 @@ interface GuestUser {
   totalXP: number;
   currentLevel: number;
   currentStreak: number;
+  gold: number;
   lastCheckDate: string;
   firstName: string;
   inRecoveryMode: boolean;
@@ -48,46 +49,53 @@ interface GuestData {
   reflections: GuestReflection[];
 }
 
-const GUEST_STORAGE_KEY = 'level-up-irl-guest-data';
+export interface GuestAvatarConfig {
+  skinTone: string;
+  hairStyle: string;
+  hairColor: string;
+  eyeColor: string;
+  avatarName: string;
+  equippedHelmet: string | null;
+  equippedArmor: string | null;
+  equippedWeapon: string | null;
+  equippedCape: string | null;
+  equippedAccessory: string | null;
+}
+
+const GUEST_KEY    = 'level-up-irl-guest-data';
+const AVATAR_KEY   = 'level-up-irl-avatar';
+const ITEMS_KEY    = 'level-up-irl-owned-items';
+
+// ── Core data helpers ──────────────────────────────────────────────────
 
 function getGuestData(): GuestData {
-  const stored = localStorage.getItem(GUEST_STORAGE_KEY);
+  const stored = localStorage.getItem(GUEST_KEY);
   if (stored) {
     const parsed = JSON.parse(stored);
-    // Migrate old data that might not have new fields
     if (parsed.user.inRecoveryMode === undefined) parsed.user.inRecoveryMode = false;
-    if (parsed.user.recoveryUntil === undefined) parsed.user.recoveryUntil = '';
+    if (parsed.user.recoveryUntil  === undefined) parsed.user.recoveryUntil  = '';
+    if (parsed.user.gold           === undefined) parsed.user.gold           = 0;
     if (parsed.habits) {
-      parsed.habits = parsed.habits.map((h: any) => ({
-        questType: 'daily',
-        ...h,
-      }));
+      parsed.habits = parsed.habits.map((h: any) => ({ questType: 'daily', ...h }));
     }
     return parsed;
   }
-
   return {
     user: {
-      totalXP: 0,
-      currentLevel: 1,
-      currentStreak: 0,
-      lastCheckDate: '',
-      firstName: 'Guest',
-      inRecoveryMode: false,
-      recoveryUntil: '',
+      totalXP: 0, currentLevel: 1, currentStreak: 0, gold: 0,
+      lastCheckDate: '', firstName: 'Guest',
+      inRecoveryMode: false, recoveryUntil: '',
     },
-    habits: [],
-    completions: [],
-    moods: [],
-    reflections: [],
+    habits: [], completions: [], moods: [], reflections: [],
   };
 }
 
 function saveGuestData(data: GuestData) {
-  localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(data));
+  localStorage.setItem(GUEST_KEY, JSON.stringify(data));
 }
 
-// User operations
+// ── User ──────────────────────────────────────────────────────────────
+
 export function getGuestUser(): GuestUser {
   return getGuestData().user;
 }
@@ -104,9 +112,7 @@ export function checkGuestStreak(): GuestUser {
   const today = new Date().toISOString().split('T')[0];
   const lastCheck = data.user.lastCheckDate;
 
-  if (lastCheck === today) {
-    return data.user;
-  }
+  if (lastCheck === today) return data.user;
 
   const daysBetween = (a: string, b: string) => {
     if (!a) return 99;
@@ -115,25 +121,21 @@ export function checkGuestStreak(): GuestUser {
 
   const diff = daysBetween(lastCheck, today);
 
-  if (!lastCheck || lastCheck === '') {
+  if (!lastCheck) {
     data.user.currentStreak = 1;
     data.user.inRecoveryMode = false;
     data.user.recoveryUntil = '';
   } else if (diff === 1) {
-    // Consecutive day
     if (data.user.inRecoveryMode) {
-      // Recovery success — keep streak, just clear recovery
       data.user.inRecoveryMode = false;
       data.user.recoveryUntil = '';
     } else {
       data.user.currentStreak += 1;
     }
   } else if (diff === 2 && !data.user.inRecoveryMode) {
-    // Missed 1 day — enter recovery mode, streak preserved
     data.user.inRecoveryMode = true;
     data.user.recoveryUntil = today;
-  } else if (data.user.inRecoveryMode || diff > 2) {
-    // Recovery failed or missed 2+ days — reset streak
+  } else {
     data.user.currentStreak = 1;
     data.user.inRecoveryMode = false;
     data.user.recoveryUntil = '';
@@ -148,21 +150,35 @@ export function awardGuestBonusXP(xp: number): GuestUser {
   const data = getGuestData();
   data.user.totalXP += xp;
   data.user.currentLevel = Math.floor(data.user.totalXP / 1000) + 1;
+  data.user.gold += 5;
   saveGuestData(data);
   return data.user;
 }
 
-// Habit operations
+export function awardGuestGold(amount: number): GuestUser {
+  const data = getGuestData();
+  data.user.gold = (data.user.gold || 0) + amount;
+  saveGuestData(data);
+  return data.user;
+}
+
+export function spendGuestGold(amount: number): GuestUser {
+  const data = getGuestData();
+  if (data.user.gold < amount) throw new Error("Not enough gold");
+  data.user.gold -= amount;
+  saveGuestData(data);
+  return data.user;
+}
+
+// ── Habits ────────────────────────────────────────────────────────────
+
 export function getGuestHabits(): GuestHabit[] {
   return getGuestData().habits;
 }
 
 export function createGuestHabit(habit: Omit<GuestHabit, 'id'>): GuestHabit {
   const data = getGuestData();
-  const newHabit: GuestHabit = {
-    id: `habit_${Date.now()}`,
-    ...habit,
-  };
+  const newHabit: GuestHabit = { id: `habit_${Date.now()}`, ...habit };
   data.habits.push(newHabit);
   saveGuestData(data);
   return newHabit;
@@ -175,10 +191,10 @@ export function deleteGuestHabit(id: string) {
   saveGuestData(data);
 }
 
-// Completion operations
+// ── Completions ───────────────────────────────────────────────────────
+
 export function getGuestCompletions(date: string): GuestCompletion[] {
-  const data = getGuestData();
-  return data.completions.filter(c => c.completedDate === date);
+  return getGuestData().completions.filter(c => c.completedDate === date);
 }
 
 export function getGuestCompletionHistory(days: number): GuestCompletion[] {
@@ -191,15 +207,11 @@ export function getGuestCompletionHistory(days: number): GuestCompletion[] {
 
 export function createGuestCompletion(completion: Omit<GuestCompletion, 'id'>): GuestCompletion {
   const data = getGuestData();
-  const newCompletion: GuestCompletion = {
-    id: `completion_${Date.now()}`,
-    ...completion,
-  };
+  const newCompletion: GuestCompletion = { id: `completion_${Date.now()}`, ...completion };
   data.completions.push(newCompletion);
-
   data.user.totalXP += completion.xpEarned;
   data.user.currentLevel = Math.floor(data.user.totalXP / 1000) + 1;
-
+  data.user.gold = (data.user.gold || 0) + Math.max(1, Math.ceil(completion.xpEarned / 10));
   saveGuestData(data);
   return newCompletion;
 }
@@ -210,22 +222,22 @@ export function deleteGuestCompletion(habitId: string, date: string) {
   if (completion) {
     data.user.totalXP = Math.max(0, data.user.totalXP - completion.xpEarned);
     data.user.currentLevel = Math.floor(data.user.totalXP / 1000) + 1;
+    data.user.gold = Math.max(0, (data.user.gold || 0) - Math.max(1, Math.ceil(completion.xpEarned / 10)));
   }
   data.completions = data.completions.filter(c => !(c.habitId === habitId && c.completedDate === date));
   saveGuestData(data);
 }
 
-// Mood operations
+// ── Moods ─────────────────────────────────────────────────────────────
+
 export function getGuestMood(date: string): GuestMood | undefined {
-  const data = getGuestData();
-  return data.moods.find(m => m.moodDate === date);
+  return getGuestData().moods.find(m => m.moodDate === date);
 }
 
 export function getRecentGuestMoods(days: number = 7): GuestMood[] {
   const data = getGuestData();
   const today = new Date();
   const result: GuestMood[] = [];
-
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
@@ -233,38 +245,31 @@ export function getRecentGuestMoods(days: number = 7): GuestMood[] {
     const mood = data.moods.find(m => m.moodDate === dateStr);
     if (mood) result.push(mood);
   }
-
   return result;
 }
 
 export function saveGuestMood(mood: Omit<GuestMood, 'id'>): GuestMood {
   const data = getGuestData();
   data.moods = data.moods.filter(m => m.moodDate !== mood.moodDate);
-
-  const newMood: GuestMood = {
-    id: `mood_${Date.now()}`,
-    ...mood,
-  };
+  const newMood: GuestMood = { id: `mood_${Date.now()}`, ...mood };
   data.moods.push(newMood);
-
   data.user.totalXP += mood.emotionalXP;
   data.user.currentLevel = Math.floor(data.user.totalXP / 1000) + 1;
-
+  data.user.gold = (data.user.gold || 0) + 2;
   saveGuestData(data);
   return newMood;
 }
 
-// Reflection operations
+// ── Reflections ───────────────────────────────────────────────────────
+
 export function getGuestReflection(date: string): GuestReflection | undefined {
-  const data = getGuestData();
-  return data.reflections.find(r => r.reflectionDate === date);
+  return getGuestData().reflections.find(r => r.reflectionDate === date);
 }
 
 export function getRecentGuestReflections(days: number = 7): GuestReflection[] {
   const data = getGuestData();
   const today = new Date();
   const result: GuestReflection[] = [];
-
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
@@ -272,22 +277,56 @@ export function getRecentGuestReflections(days: number = 7): GuestReflection[] {
     const reflection = data.reflections.find(r => r.reflectionDate === dateStr);
     if (reflection) result.push(reflection);
   }
-
   return result;
 }
 
 export function saveGuestReflection(reflection: Omit<GuestReflection, 'id'>): GuestReflection {
   const data = getGuestData();
   data.reflections = data.reflections.filter(r => r.reflectionDate !== reflection.reflectionDate);
-
-  const newReflection: GuestReflection = {
-    id: `reflection_${Date.now()}`,
-    ...reflection,
-  };
+  const newReflection: GuestReflection = { id: `reflection_${Date.now()}`, ...reflection };
   data.reflections.push(newReflection);
-
   saveGuestData(data);
   return newReflection;
+}
+
+// ── Avatar ────────────────────────────────────────────────────────────
+
+const DEFAULT_AVATAR: GuestAvatarConfig = {
+  skinTone: 'medium', hairStyle: 'short', hairColor: 'brown',
+  eyeColor: 'brown', avatarName: 'Hero',
+  equippedHelmet: null, equippedArmor: null,
+  equippedWeapon: null, equippedCape: null, equippedAccessory: null,
+};
+
+export function getGuestAvatarConfig(): GuestAvatarConfig {
+  const stored = localStorage.getItem(AVATAR_KEY);
+  if (stored) {
+    try { return { ...DEFAULT_AVATAR, ...JSON.parse(stored) }; } catch { return DEFAULT_AVATAR; }
+  }
+  return { ...DEFAULT_AVATAR };
+}
+
+export function saveGuestAvatarConfig(config: Partial<GuestAvatarConfig>): GuestAvatarConfig {
+  const current = getGuestAvatarConfig();
+  const updated = { ...current, ...config };
+  localStorage.setItem(AVATAR_KEY, JSON.stringify(updated));
+  return updated;
+}
+
+export function getGuestOwnedItems(): string[] {
+  const stored = localStorage.getItem(ITEMS_KEY);
+  if (stored) { try { return JSON.parse(stored); } catch { return []; } }
+  return [];
+}
+
+export function guestPurchaseItem(itemId: string, goldCost: number): { user: GuestUser; items: string[] } {
+  const user = spendGuestGold(goldCost);
+  const items = getGuestOwnedItems();
+  if (!items.includes(itemId)) {
+    items.push(itemId);
+    localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
+  }
+  return { user, items };
 }
 
 export function exportGuestData(): GuestData {
@@ -295,5 +334,7 @@ export function exportGuestData(): GuestData {
 }
 
 export function clearGuestData() {
-  localStorage.removeItem(GUEST_STORAGE_KEY);
+  localStorage.removeItem(GUEST_KEY);
+  localStorage.removeItem(AVATAR_KEY);
+  localStorage.removeItem(ITEMS_KEY);
 }
