@@ -25,6 +25,7 @@ import LifeScheduler from "@/components/LifeScheduler";
 import SupportSection from "@/components/SupportSection";
 import DailyRecap from "@/components/DailyRecap";
 import AICoach from "@/components/AICoach";
+import AvatarDisplay, { type AvatarAppearance } from "@/components/AvatarDisplay";
 import RecoveryBanner from "@/components/RecoveryBanner";
 import AnalyticsHeatmap from "@/components/AnalyticsHeatmap";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,33 @@ export default function Home() {
     queryKey: ['/api/completions/history/28'],
     enabled: isAuthenticated,
   });
+
+  // Avatar config
+  const { data: authAvatar } = useQuery<any>({
+    queryKey: ['/api/avatar/config'],
+    enabled: isAuthenticated,
+  });
+  const { data: shopItems = [] } = useQuery<any[]>({
+    queryKey: ['/api/avatar/shop'],
+    enabled: isAuthenticated,
+  });
+  const guestAvatar = !isAuthenticated ? guestStorage.getGuestAvatarConfig() : null;
+  const rawAvatar = isAuthenticated ? authAvatar : guestAvatar;
+
+  const avatarAppearance: AvatarAppearance | null = rawAvatar ? (() => {
+    const findItem = (id: string | null) => shopItems.find((i: any) => i.id === id);
+    return {
+      skinTone: rawAvatar.skinTone,
+      hairStyle: rawAvatar.hairStyle,
+      hairColor: rawAvatar.hairColor,
+      eyeColor:  rawAvatar.eyeColor,
+      helmetColor:    findItem(rawAvatar.equippedHelmet)?.color    ?? null,
+      armorColor:     findItem(rawAvatar.equippedArmor)?.color     ?? null,
+      weaponColor:    findItem(rawAvatar.equippedWeapon)?.color    ?? null,
+      capeColor:      findItem(rawAvatar.equippedCape)?.color      ?? null,
+      accessoryColor: findItem(rawAvatar.equippedAccessory)?.color ?? null,
+    };
+  })() : null;
   const guestHistory = !isAuthenticated ? guestStorage.getGuestCompletionHistory(28) : [];
   const completionHistory = isAuthenticated ? authHistory : guestHistory;
 
@@ -249,6 +277,8 @@ export default function Home() {
               mood={todayMoodValue}
               level={currentLevel}
               inRecoveryMode={inRecoveryMode}
+              avatarAppearance={avatarAppearance}
+              avatarName={rawAvatar?.avatarName}
             />
 
             <AnalyticsHeatmap completions={completionHistory} days={28} />

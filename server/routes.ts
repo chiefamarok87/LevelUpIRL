@@ -1,27 +1,27 @@
 // Reference: blueprint:javascript_log_in_with_replit
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, SHOP_ITEMS } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertHabitSchema, insertDailyCompletionSchema, insertMoodSchema, insertReflectionSchema, insertGroupSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
+  await storage.seedShopItems();
 
   // ── Auth ──────────────────────────────────────────────────────────────
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
-      res.json(user);
+      res.json(await storage.getUser(req.user.claims.sub));
     } catch (e) { res.status(500).json({ message: "Failed to fetch user" }); }
   });
 
   // ── Habits ────────────────────────────────────────────────────────────
   app.post('/api/habits', isAuthenticated, async (req: any, res) => {
     try {
-      const habitData = insertHabitSchema.parse({ ...req.body, userId: req.user.claims.sub });
-      res.json(await storage.createHabit(habitData));
-    } catch (e: any) { res.status(400).json({ message: e.message || "Failed to create habit" }); }
+      const data = insertHabitSchema.parse({ ...req.body, userId: req.user.claims.sub });
+      res.json(await storage.createHabit(data));
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   app.get('/api/habits', isAuthenticated, async (req: any, res) => {
@@ -34,7 +34,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       await storage.deleteHabit(req.params.id);
       res.json({ message: "Deleted" });
-    } catch (e) { res.status(500).json({ message: "Failed to delete habit" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Completions ───────────────────────────────────────────────────────
@@ -47,21 +47,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (user) {
         const newXP = user.totalXP + data.xpEarned;
         await storage.updateUserProgress(userId, newXP, Math.floor(newXP / 1000) + 1);
+        await storage.awardGold(userId, Math.max(1, Math.ceil(data.xpEarned / 10)));
       }
       res.json(completion);
-    } catch (e: any) { res.status(400).json({ message: e.message || "Failed to create completion" }); }
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   app.get('/api/completions/:date', isAuthenticated, async (req: any, res) => {
     try {
       res.json(await storage.getCompletionsForDate(req.user.claims.sub, req.params.date));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch completions" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.get('/api/completions/history/:days', isAuthenticated, async (req: any, res) => {
     try {
       res.json(await storage.getCompletionHistory(req.user.claims.sub, parseInt(req.params.days) || 28));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch history" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.delete('/api/completions/:habitId/:date', isAuthenticated, async (req: any, res) => {
@@ -79,7 +80,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       res.json({ message: "Deleted" });
-    } catch (e) { res.status(500).json({ message: "Failed to delete completion" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Moods ─────────────────────────────────────────────────────────────
@@ -98,21 +99,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await storage.updateUserProgress(userId, newXP, Math.floor(newXP / 1000) + 1);
           }
         }
+        await storage.awardGold(userId, 2);
         res.json(mood);
       }
-    } catch (e: any) { res.status(400).json({ message: e.message || "Failed to save mood" }); }
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   app.get('/api/moods/:date', isAuthenticated, async (req: any, res) => {
     try {
       res.json(await storage.getMoodForDate(req.user.claims.sub, req.params.date) || null);
-    } catch (e) { res.status(500).json({ message: "Failed to fetch mood" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.get('/api/moods/recent/:days', isAuthenticated, async (req: any, res) => {
     try {
       res.json(await storage.getRecentMoods(req.user.claims.sub, parseInt(req.params.days) || 7));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch moods" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Reflections ───────────────────────────────────────────────────────
@@ -125,19 +127,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.json(await storage.createReflection(insertReflectionSchema.parse({ ...req.body, userId })));
       }
-    } catch (e: any) { res.status(400).json({ message: e.message || "Failed to save reflection" }); }
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   app.get('/api/reflections/:date', isAuthenticated, async (req: any, res) => {
     try {
       res.json(await storage.getReflectionForDate(req.user.claims.sub, req.params.date) || null);
-    } catch (e) { res.status(500).json({ message: "Failed to fetch reflection" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.get('/api/reflections/recent/:limit', isAuthenticated, async (req: any, res) => {
     try {
       res.json(await storage.getRecentReflections(req.user.claims.sub, parseInt(req.params.limit) || 10));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch reflections" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Bonus XP ──────────────────────────────────────────────────────────
@@ -146,8 +148,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { xp } = req.body;
       if (!xp || typeof xp !== 'number' || xp <= 0) return res.status(400).json({ message: "Invalid XP" });
       const user = await storage.awardBonusXP(req.user.claims.sub, xp);
+      await storage.awardGold(req.user.claims.sub, 5);
       res.json({ totalXP: user.totalXP, currentLevel: user.currentLevel });
-    } catch (e) { res.status(500).json({ message: "Failed to award XP" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Streak ────────────────────────────────────────────────────────────
@@ -166,38 +169,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.updateUserStreak(userId, newStreak, today);
         return res.json({ streak: newStreak, inRecoveryMode: false });
       }
+      if (lastActive === today) return res.json({ streak: newStreak, inRecoveryMode: user.inRecoveryMode });
 
-      if (lastActive === today) {
-        return res.json({ streak: newStreak, inRecoveryMode: user.inRecoveryMode });
-      }
-
-      const diffDays = Math.floor(
-        (new Date(today).getTime() - new Date(lastActive).getTime()) / (1000 * 60 * 60 * 24)
-      );
+      const diffDays = Math.floor((new Date(today).getTime() - new Date(lastActive).getTime()) / (1000 * 60 * 60 * 24));
 
       if (diffDays === 1) {
-        if (user.inRecoveryMode) {
-          await storage.clearRecoveryMode(userId);
-          await storage.updateUserStreak(userId, newStreak, today);
-        } else {
-          newStreak += 1;
-          await storage.updateUserStreak(userId, newStreak, today);
-        }
+        if (user.inRecoveryMode) { await storage.clearRecoveryMode(userId); await storage.updateUserStreak(userId, newStreak, today); }
+        else { newStreak += 1; await storage.updateUserStreak(userId, newStreak, today); }
         return res.json({ streak: newStreak, inRecoveryMode: false });
       }
-
       if (diffDays === 2 && !user.inRecoveryMode) {
         await storage.setRecoveryMode(userId, newStreak, today);
         return res.json({ streak: newStreak, inRecoveryMode: true });
       }
-
-      // Streak broken
       newStreak = 1;
       if (user.inRecoveryMode) await storage.clearRecoveryMode(userId);
       await storage.updateUserStreak(userId, newStreak, today);
       return res.json({ streak: newStreak, inRecoveryMode: false });
-
-    } catch (e) { res.status(500).json({ message: "Failed to check streak" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Social – Users ────────────────────────────────────────────────────
@@ -211,100 +200,122 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ── Social – Friends ──────────────────────────────────────────────────
   app.get('/api/social/friends', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.getFriendships(req.user.claims.sub));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch friends" }); }
+    try { res.json(await storage.getFriendships(req.user.claims.sub)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.post('/api/social/friends/:userId', isAuthenticated, async (req: any, res) => {
-    try {
-      const f = await storage.sendFriendRequest(req.user.claims.sub, req.params.userId);
-      res.json(f);
-    } catch (e) { res.status(500).json({ message: "Failed to send request" }); }
+    try { res.json(await storage.sendFriendRequest(req.user.claims.sub, req.params.userId)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.patch('/api/social/friends/:id/accept', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.respondToFriendRequest(req.params.id, 'accepted'));
-    } catch (e) { res.status(500).json({ message: "Failed to accept" }); }
+    try { res.json(await storage.respondToFriendRequest(req.params.id, 'accepted')); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.patch('/api/social/friends/:id/decline', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.respondToFriendRequest(req.params.id, 'declined'));
-    } catch (e) { res.status(500).json({ message: "Failed to decline" }); }
+    try { res.json(await storage.respondToFriendRequest(req.params.id, 'declined')); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.get('/api/social/leaderboard', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.getFriendsLeaderboard(req.user.claims.sub));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch leaderboard" }); }
+    try { res.json(await storage.getFriendsLeaderboard(req.user.claims.sub)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Social – Groups ───────────────────────────────────────────────────
   app.get('/api/social/groups', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.getPublicGroups());
-    } catch (e) { res.status(500).json({ message: "Failed to fetch groups" }); }
+    try { res.json(await storage.getPublicGroups()); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.get('/api/social/groups/mine', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.getUserGroups(req.user.claims.sub));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch your groups" }); }
+    try { res.json(await storage.getUserGroups(req.user.claims.sub)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.post('/api/social/groups', isAuthenticated, async (req: any, res) => {
     try {
       const data = insertGroupSchema.parse({ ...req.body, createdBy: req.user.claims.sub });
       res.json(await storage.createGroup(data));
-    } catch (e: any) { res.status(400).json({ message: e.message || "Failed to create group" }); }
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   app.post('/api/social/groups/:id/join', isAuthenticated, async (req: any, res) => {
     try {
-      const isMember = await storage.isGroupMember(req.params.id, req.user.claims.sub);
-      if (isMember) return res.status(400).json({ message: "Already a member" });
+      if (await storage.isGroupMember(req.params.id, req.user.claims.sub)) return res.status(400).json({ message: "Already a member" });
       res.json(await storage.joinGroup(req.params.id, req.user.claims.sub));
-    } catch (e) { res.status(500).json({ message: "Failed to join group" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.post('/api/social/groups/:id/leave', isAuthenticated, async (req: any, res) => {
-    try {
-      await storage.leaveGroup(req.params.id, req.user.claims.sub);
-      res.json({ message: "Left group" });
-    } catch (e) { res.status(500).json({ message: "Failed to leave group" }); }
+    try { await storage.leaveGroup(req.params.id, req.user.claims.sub); res.json({ message: "Left" }); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   // ── Social – Messages ─────────────────────────────────────────────────
   app.get('/api/social/messages/dm/:userId', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.getDMMessages(req.user.claims.sub, req.params.userId));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch messages" }); }
+    try { res.json(await storage.getDMMessages(req.user.claims.sub, req.params.userId)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.post('/api/social/messages/dm/:userId', isAuthenticated, async (req: any, res) => {
     try {
       const { content } = req.body;
-      if (!content?.trim()) return res.status(400).json({ message: "Empty message" });
+      if (!content?.trim()) return res.status(400).json({ message: "Empty" });
       res.json(await storage.sendDMMessage(req.user.claims.sub, req.params.userId, content.trim()));
-    } catch (e) { res.status(500).json({ message: "Failed to send message" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.get('/api/social/messages/group/:groupId', isAuthenticated, async (req: any, res) => {
-    try {
-      res.json(await storage.getGroupMessages(req.params.groupId));
-    } catch (e) { res.status(500).json({ message: "Failed to fetch messages" }); }
+    try { res.json(await storage.getGroupMessages(req.params.groupId)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.post('/api/social/messages/group/:groupId', isAuthenticated, async (req: any, res) => {
     try {
       const { content } = req.body;
-      if (!content?.trim()) return res.status(400).json({ message: "Empty message" });
-      const isMember = await storage.isGroupMember(req.params.groupId, req.user.claims.sub);
-      if (!isMember) return res.status(403).json({ message: "Not a member" });
+      if (!content?.trim()) return res.status(400).json({ message: "Empty" });
+      if (!(await storage.isGroupMember(req.params.groupId, req.user.claims.sub))) return res.status(403).json({ message: "Not a member" });
       res.json(await storage.sendGroupMessage(req.user.claims.sub, req.params.groupId, content.trim()));
-    } catch (e) { res.status(500).json({ message: "Failed to send message" }); }
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  // ── Avatar ────────────────────────────────────────────────────────────
+  app.get('/api/avatar/config', isAuthenticated, async (req: any, res) => {
+    try {
+      const cfg = await storage.getAvatarConfig(req.user.claims.sub);
+      res.json(cfg || { userId: req.user.claims.sub, skinTone: 'medium', hairStyle: 'short', hairColor: 'brown', eyeColor: 'brown', avatarName: 'Hero', equippedHelmet: null, equippedArmor: null, equippedWeapon: null, equippedCape: null, equippedAccessory: null });
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  app.put('/api/avatar/config', isAuthenticated, async (req: any, res) => {
+    try {
+      res.json(await storage.upsertAvatarConfig(req.user.claims.sub, req.body));
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
+  });
+
+  app.get('/api/avatar/shop', isAuthenticated, async (_req, res) => {
+    try { res.json(SHOP_ITEMS); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  app.get('/api/avatar/items', isAuthenticated, async (req: any, res) => {
+    try { res.json(await storage.getUserItems(req.user.claims.sub)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  app.post('/api/avatar/shop/:itemId/buy', isAuthenticated, async (req: any, res) => {
+    try {
+      const item = SHOP_ITEMS.find(i => i.id === req.params.itemId);
+      if (!item) return res.status(404).json({ message: "Item not found" });
+      const owned = await storage.getUserItems(req.user.claims.sub);
+      if (owned.some(i => i.itemId === item.id)) return res.status(400).json({ message: "Already owned" });
+      const ui = await storage.purchaseItem(req.user.claims.sub, item.id);
+      const updatedUser = await storage.getUser(req.user.claims.sub);
+      res.json({ userItem: ui, gold: updatedUser?.gold ?? 0 });
+    } catch (e: any) { res.status(400).json({ message: e.message || "Purchase failed" }); }
   });
 
   const httpServer = createServer(app);

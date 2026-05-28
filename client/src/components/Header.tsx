@@ -1,5 +1,6 @@
-import { Moon, Sun, Trophy, Palette } from "lucide-react";
+import { Moon, Sun, Trophy, Palette, UserCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 import { useState, useEffect } from "react";
 import {
   DropdownMenu,
@@ -72,6 +73,13 @@ export default function Header() {
           </div>
 
           <div className="flex items-center gap-1">
+            {/* Avatar link */}
+            <Link href="/avatar">
+              <Button size="icon" variant="ghost" data-testid="button-avatar-link" title="Your Avatar">
+                <UserCircle2 className="w-5 h-5" />
+              </Button>
+            </Link>
+
             {/* Theme picker */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

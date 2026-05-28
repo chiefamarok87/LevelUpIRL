@@ -1,8 +1,21 @@
 import { useState } from "react";
-import { Bot, Sword, Shield, Star, Zap, RefreshCw, Flame, Target } from "lucide-react";
+import { Bot, Sword, Shield, Star, Zap, RefreshCw, Flame, Target, UserCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import AvatarDisplay, { type AvatarAppearance } from "@/components/AvatarDisplay";
+
+// Portrait: clips the SVG avatar to show just the head area
+function AvatarPortrait({ appearance }: { appearance: AvatarAppearance }) {
+  // AvatarDisplay size="sm" renders at 70x117px (viewBox 0 0 120 200)
+  // Head center is at ~y=40px in the rendered output. We shift up to crop to head.
+  return (
+    <div className="w-12 h-12 rounded-full border border-border bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center">
+      <div style={{ marginTop: -28, marginLeft: -11, pointerEvents: "none" }}>
+        <AvatarDisplay appearance={appearance} size="sm" />
+      </div>
+    </div>
+  );
+}
 
 type QuestType = "daily" | "side" | "boss";
 
@@ -24,6 +37,8 @@ interface AICoachProps {
   mood?: string;
   level: number;
   inRecoveryMode?: boolean;
+  avatarAppearance?: AvatarAppearance | null;
+  avatarName?: string;
 }
 
 interface Recommendation {
@@ -33,12 +48,6 @@ interface Recommendation {
   icon: typeof Sword;
   color: string;
 }
-
-const QUEST_ICON: Record<QuestType, typeof Star> = {
-  daily: Star,
-  side:  Shield,
-  boss:  Sword,
-};
 
 function buildRecommendations(
   habits: Habit[],
@@ -56,7 +65,6 @@ function buildRecommendations(
 
   const recs: Recommendation[] = [];
 
-  // 1. Streak protection / recovery
   if (inRecoveryMode) {
     recs.push({
       type: "streak",
@@ -75,7 +83,6 @@ function buildRecommendations(
     });
   }
 
-  // 2. Boss battle challenge
   if (bossQuests.length > 0) {
     recs.push({
       type: "challenge",
@@ -86,7 +93,6 @@ function buildRecommendations(
     });
   }
 
-  // 3. Mood-based suggestion
   if (mood === "tired" || mood === "frustrated") {
     recs.push({
       type: "small-win",
@@ -101,7 +107,7 @@ function buildRecommendations(
     if (sideQuests.length > 0) {
       recs.push({
         type: "challenge",
-        title: `High energy? Go for the Side Quest`,
+        title: "High energy? Go for the Side Quest",
         description: `"${sideQuests[0].title}" earns +${Math.floor(sideQuests[0].xpValue * 1.2)} XP. Your energy is a resource — use it.`,
         icon: Shield,
         color: "text-chart-2",
@@ -109,7 +115,6 @@ function buildRecommendations(
     }
   }
 
-  // 4. Priority (highest XP remaining)
   const highestXPHabit = remaining.sort((a, b) => b.xpValue - a.xpValue)[0];
   if (highestXPHabit && recs.findIndex(r => r.title.includes(highestXPHabit.title)) === -1) {
     const mult = highestXPHabit.questType === "boss" ? 1.5 : highestXPHabit.questType === "side" ? 1.2 : 1;
@@ -122,7 +127,6 @@ function buildRecommendations(
     });
   }
 
-  // 5. Level milestone nudge
   if (level % 5 === 4) {
     recs.push({
       type: "challenge",
@@ -133,7 +137,6 @@ function buildRecommendations(
     });
   }
 
-  // 6. All done fallback
   if (remaining.length === 0) {
     recs.push({
       type: "rest",
@@ -154,6 +157,8 @@ export default function AICoach({
   mood,
   level,
   inRecoveryMode = false,
+  avatarAppearance,
+  avatarName,
 }: AICoachProps) {
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [generated, setGenerated] = useState(false);
@@ -164,17 +169,25 @@ export default function AICoach({
     setGenerated(true);
   };
 
+  const coachName = avatarName ? `${avatarName}` : "AI Coach";
+  const coachSubtitle = avatarName ? "Your personal guide & avatar coach" : "Personalized daily recommendations";
+
   return (
     <Card className="p-5" data-testid="card-ai-coach">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-chart-2/15 flex items-center justify-center shrink-0">
-              <Bot className="w-5 h-5 text-chart-2" />
-            </div>
+            {/* Avatar portrait or fallback icon */}
+            {avatarAppearance ? (
+              <AvatarPortrait appearance={avatarAppearance} />
+            ) : (
+              <div className="w-10 h-10 rounded-lg bg-chart-2/15 flex items-center justify-center shrink-0">
+                <Bot className="w-5 h-5 text-chart-2" />
+              </div>
+            )}
             <div>
-              <h3 className="font-semibold text-base">AI Coach</h3>
-              <p className="text-xs text-muted-foreground">Personalized daily recommendations</p>
+              <h3 className="font-semibold text-base">{coachName}</h3>
+              <p className="text-xs text-muted-foreground">{coachSubtitle}</p>
             </div>
           </div>
           <Button
@@ -187,14 +200,33 @@ export default function AICoach({
           </Button>
         </div>
 
+        {/* Avatar intro callout */}
+        {avatarAppearance && !generated && (
+          <div className="flex items-start gap-3 bg-muted/30 rounded-md p-3">
+            <div className="shrink-0 mt-0.5">
+              <AvatarDisplay appearance={avatarAppearance} size="sm" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {avatarName ? `${avatarName} is ready to guide you` : "Your avatar is ready"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                Hit the button to get your personalized game plan — based on your quests, streak, and mood.
+              </p>
+            </div>
+          </div>
+        )}
+
         {!generated ? (
-          <div className="text-center py-4">
-            <p className="text-sm text-muted-foreground mb-3">
-              Get a personalized game plan based on your quests, streak, and mood.
-            </p>
+          <div className="text-center py-2">
+            {!avatarAppearance && (
+              <p className="text-sm text-muted-foreground mb-3">
+                Get a personalized game plan based on your quests, streak, and mood.
+              </p>
+            )}
             <Button onClick={generate} className="gap-2" data-testid="button-generate-daily">
-              <Bot className="w-4 h-4" />
-              Generate My Daily Plan
+              {avatarAppearance ? <UserCircle2 className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+              {avatarAppearance ? `Ask ${avatarName || "Your Avatar"}` : "Generate My Daily Plan"}
             </Button>
           </div>
         ) : recommendations.length === 0 ? (
@@ -203,6 +235,12 @@ export default function AICoach({
           </p>
         ) : (
           <div className="space-y-3">
+            {/* Speech bubble header when avatar is active */}
+            {avatarAppearance && (
+              <p className="text-xs text-muted-foreground italic px-1">
+                {avatarName || "Your avatar"} says:
+              </p>
+            )}
             {recommendations.map((rec, i) => {
               const Icon = rec.icon;
               return (
