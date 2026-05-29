@@ -60,6 +60,10 @@ export interface GuestAvatarConfig {
   equippedWeapon: string | null;
   equippedCape: string | null;
   equippedAccessory: string | null;
+  equippedShirt: string | null;
+  equippedPants: string | null;
+  equippedFace: string | null;
+  equippedEmote: string | null;
 }
 
 const GUEST_KEY    = 'level-up-irl-guest-data';

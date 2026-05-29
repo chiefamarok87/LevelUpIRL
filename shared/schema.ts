@@ -152,6 +152,10 @@ export const avatarConfig = pgTable("avatar_config", {
   equippedWeapon: varchar("equipped_weapon"),
   equippedCape: varchar("equipped_cape"),
   equippedAccessory: varchar("equipped_accessory"),
+  equippedShirt: varchar("equipped_shirt"),
+  equippedPants: varchar("equipped_pants"),
+  equippedFace: varchar("equipped_face"),
+  equippedEmote: varchar("equipped_emote"),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Flame, Trophy, Target, LogOut, Users, CalendarDays } from "lucide-react";
+import { Flame, Trophy, Target, LogOut, Users, CalendarDays, Coins } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -32,6 +32,51 @@ import { Button } from "@/components/ui/button";
 
 type QuestType = "daily" | "side" | "boss";
 const XP_MULT: Record<QuestType, number> = { daily: 1, side: 1.2, boss: 1.5 };
+
+const DAILY_QUOTES = [
+  "Every quest completed is a step toward the person you're becoming.",
+  "Real power isn't earned in a game — it's built in real life.",
+  "Show up today. Your future self is counting on you.",
+  "The grind is real. So are the results.",
+  "Level up your habits, level up your life.",
+  "Champions are made in the daily grind, not the highlight reel.",
+  "Your avatar levels up because YOU do.",
+  "Small consistent actions create legendary results.",
+  "The best time to start was yesterday. The next best time is now.",
+  "Your streak is proof that you show up.",
+  "Discipline beats motivation every single day.",
+  "Every level requires leaving your comfort zone.",
+  "Progress isn't always visible, but it is always real.",
+  "The grind you put in today is the legend you build tomorrow.",
+];
+
+const LEVEL_TITLES_HOME = [
+  { min: 1,  max: 2,   title: "Beginner Grinder"   },
+  { min: 3,  max: 5,   title: "Rising Player"       },
+  { min: 6,  max: 10,  title: "Focused Player"      },
+  { min: 11, max: 20,  title: "Disciplined Builder" },
+  { min: 21, max: 30,  title: "Veteran Achiever"    },
+  { min: 31, max: 50,  title: "Elite Performer"     },
+  { min: 51, max: 999, title: "IRL Champion"        },
+];
+function getLevelTitleHome(level: number) {
+  return LEVEL_TITLES_HOME.find(t => level >= t.min && level <= t.max)?.title || "IRL Champion";
+}
+function getFaceTypeHome(id: string | null): "glasses" | "shades" | "earrings" | "goggles" | null {
+  if (!id) return null;
+  if (id.startsWith("fa-glasses")) return "glasses";
+  if (id.startsWith("fa-shades"))  return "shades";
+  if (id.startsWith("fa-ear"))     return "earrings";
+  if (id.startsWith("fa-goggles")) return "goggles";
+  return null;
+}
+function getEmoteTypeHome(id: string | null): string | null {
+  if (!id) return null;
+  if (id.startsWith("e-")) return id.slice(2);
+  return null;
+}
+const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
+const dailyQuote = DAILY_QUOTES[dayOfYear % DAILY_QUOTES.length];
 
 export default function Home() {
   const { toast } = useToast();
@@ -81,6 +126,11 @@ export default function Home() {
       weaponColor:    findItem(rawAvatar.equippedWeapon)?.color    ?? null,
       capeColor:      findItem(rawAvatar.equippedCape)?.color      ?? null,
       accessoryColor: findItem(rawAvatar.equippedAccessory)?.color ?? null,
+      shirtColor:     findItem((rawAvatar as any).equippedShirt)?.color  ?? null,
+      pantsColor:     findItem((rawAvatar as any).equippedPants)?.color  ?? null,
+      faceType:       getFaceTypeHome((rawAvatar as any).equippedFace    ?? null),
+      faceColor:      findItem((rawAvatar as any).equippedFace)?.color   ?? null,
+      emote:          getEmoteTypeHome((rawAvatar as any).equippedEmote  ?? null),
     };
   })() : null;
   const guestHistory = !isAuthenticated ? guestStorage.getGuestCompletionHistory(28) : [];
@@ -162,53 +212,65 @@ export default function Home() {
         {/* Recovery banner */}
         {inRecoveryMode && <RecoveryBanner streak={currentStreak} />}
 
-        {/* Page header */}
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <h1 className="text-3xl md:text-4xl font-bold font-display">
-              Welcome back, {user?.firstName || 'Hero'}!
-              {!isAuthenticated && (
-                <span className="text-muted-foreground text-base ml-2">(Guest Mode)</span>
-              )}
-            </h1>
-            <p className="text-muted-foreground">Let's level up your day</p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Link href="/social">
-              <Button variant="outline" className="gap-2" data-testid="button-go-social">
-                <Users className="w-4 h-4" />
-                Community
-              </Button>
+        {/* Avatar Hero */}
+        <div className="relative rounded-xl border border-border bg-gradient-to-br from-primary/5 via-background to-chart-2/5 p-5">
+          <div className="flex items-center gap-5 flex-wrap">
+            <Link href="/avatar">
+              <div className="shrink-0 cursor-pointer hover-elevate rounded-xl p-1 -m-1" data-testid="link-avatar-hero">
+                <AvatarDisplay appearance={avatarAppearance || { skinTone: "medium", hairStyle: "short", hairColor: "black", eyeColor: "brown" }} size="lg" />
+              </div>
             </Link>
-            <Button
-              variant="outline"
-              onClick={() => setShowRecap(true)}
-              className="gap-2"
-              data-testid="button-daily-recap"
-            >
-              <CalendarDays className="w-4 h-4" />
-              Daily Recap
-            </Button>
-            {isAuthenticated ? (
-              <Button
-                variant="outline"
-                onClick={() => window.location.href = '/api/logout'}
-                data-testid="button-logout"
-                className="gap-2"
-              >
-                <LogOut className="w-4 h-4" />
-                Logout
-              </Button>
-            ) : (
-              <Button
-                onClick={() => window.location.href = '/api/login'}
-                data-testid="button-login"
-                className="gap-2"
-              >
-                <Trophy className="w-4 h-4" />
-                Login to Save
-              </Button>
-            )}
+            <div className="flex-1 min-w-[180px]">
+              <p className="text-xs font-semibold text-primary uppercase tracking-wide mb-0.5">
+                Level {currentLevel} · {getLevelTitleHome(currentLevel)}
+                {!isAuthenticated && <span className="text-muted-foreground normal-case ml-2 font-normal">(Guest)</span>}
+              </p>
+              <h2 className="text-xl font-bold font-display mb-1">
+                Hey, {rawAvatar?.avatarName || user?.firstName || 'Hero'}!
+              </h2>
+              <p className="text-sm text-muted-foreground italic leading-relaxed mb-3 hidden sm:block">
+                "{dailyQuote}"
+              </p>
+              <div className="flex items-center gap-4 mb-3 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-yellow-400" />
+                  <span className="font-mono font-bold text-yellow-400 text-sm" data-testid="text-gold-hero">{user?.gold || 0}</span>
+                  <span className="text-xs text-muted-foreground">gold</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-orange-400" />
+                  <span className="font-mono font-bold text-sm" data-testid="text-streak-hero">{currentStreak}</span>
+                  <span className="text-xs text-muted-foreground">day streak</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Link href="/social">
+                  <Button variant="outline" size="sm" className="gap-2" data-testid="button-go-social">
+                    <Users className="w-3.5 h-3.5" />
+                    Community
+                  </Button>
+                </Link>
+                <Button
+                  onClick={() => setShowRecap(true)}
+                  className="gap-2"
+                  data-testid="button-daily-recap"
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  Daily Recap
+                </Button>
+                {isAuthenticated ? (
+                  <Button variant="ghost" size="sm" onClick={() => window.location.href = '/api/logout'} className="gap-2 text-muted-foreground" data-testid="button-logout">
+                    <LogOut className="w-3.5 h-3.5" />
+                    Logout
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => window.location.href = '/api/login'} className="gap-2" data-testid="button-login">
+                    <Trophy className="w-3.5 h-3.5" />
+                    Login to Save
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 

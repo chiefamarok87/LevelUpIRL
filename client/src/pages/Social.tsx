@@ -21,6 +21,40 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
+import AvatarDisplay, { AvatarAppearance } from "@/components/AvatarDisplay";
+
+function getEmoteTypeSocial(id: string | null): string | null {
+  if (!id) return null;
+  if (id.startsWith("e-")) return id.slice(2);
+  return null;
+}
+function getFaceTypeSocial(id: string | null): "glasses" | "shades" | "earrings" | "goggles" | null {
+  if (!id) return null;
+  if (id.startsWith("fa-glasses")) return "glasses";
+  if (id.startsWith("fa-shades"))  return "shades";
+  if (id.startsWith("fa-ear"))     return "earrings";
+  if (id.startsWith("fa-goggles")) return "goggles";
+  return null;
+}
+function resolveAvatarSocial(config: any, shopItems: any[]): AvatarAppearance {
+  const find = (id: string | null) => shopItems.find((i: any) => i.id === id);
+  return {
+    skinTone:  config.skinTone  || "medium",
+    hairStyle: config.hairStyle || "short",
+    hairColor: config.hairColor || "black",
+    eyeColor:  config.eyeColor  || "brown",
+    helmetColor:    find(config.equippedHelmet)?.color    ?? null,
+    armorColor:     find(config.equippedArmor)?.color     ?? null,
+    weaponColor:    find(config.equippedWeapon)?.color    ?? null,
+    capeColor:      find(config.equippedCape)?.color      ?? null,
+    accessoryColor: find(config.equippedAccessory)?.color ?? null,
+    shirtColor:     find(config.equippedShirt)?.color     ?? null,
+    pantsColor:     find(config.equippedPants)?.color     ?? null,
+    faceType:       getFaceTypeSocial(config.equippedFace   ?? null),
+    faceColor:      find(config.equippedFace)?.color        ?? null,
+    emote:          null,
+  };
+}
 
 const LEVEL_TITLES = [
   { min: 1,  max: 2,   title: "Beginner Grinder"   },
@@ -244,8 +278,22 @@ export default function Social() {
   const [selectedGroup, setSelectedGroup] = useState<{ id: string; name: string; memberCount: number } | null>(null);
 
   const myId: string = (authUser as any)?.id || (authUser as any)?.claims?.sub || '';
+  const [myActiveEmote, setMyActiveEmote] = useState<string | null>(null);
 
   // ── Queries ────────────────────────────────────────────────────────────
+  const { data: friendAvatars = [] } = useQuery<any[]>({
+    queryKey: ['/api/avatar/friends'],
+    enabled: isAuthenticated,
+  });
+  const { data: myAvatarConfig } = useQuery<any>({
+    queryKey: ['/api/avatar/config'],
+    enabled: isAuthenticated,
+  });
+  const { data: shopItems = [] } = useQuery<any[]>({
+    queryKey: ['/api/avatar/shop'],
+    enabled: isAuthenticated,
+  });
+
   const { data: friendships = [], refetch: refetchFriends } = useQuery<any[]>({
     queryKey: ['/api/social/friends'],
     enabled: isAuthenticated,
@@ -306,6 +354,8 @@ export default function Social() {
   const pending   = friendships.filter((f: any) => f.status === 'pending' && f.receiverId === myId);
   const sent      = friendships.filter((f: any) => f.status === 'pending' && f.senderId === myId);
   const myGroupIds = new Set(myGroups.map((g: any) => g.id));
+  const myOwnedEmotes = shopItems.filter((i: any) => i.category === 'emote' && (myAvatarConfig?.ownedItems || []).includes(i.id));
+  const myAvatarAppearance: AvatarAppearance | null = myAvatarConfig ? resolveAvatarSocial(myAvatarConfig, shopItems) : null;
 
   const isAlreadyFriend = (userId: string) =>
     friendships.some((f: any) =>
@@ -391,15 +441,18 @@ export default function Social() {
 
         <Tabs defaultValue="friends">
           <TabsList className="w-full mb-6" data-testid="tabs-social">
-            <TabsTrigger value="friends" className="flex-1 gap-2" data-testid="tab-friends">
-              <Users className="w-4 h-4" /> Friends
+            <TabsTrigger value="friends" className="flex-1 gap-1.5 text-xs sm:text-sm" data-testid="tab-friends">
+              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Friends
               {pending.length > 0 && <Badge className="ml-1 text-xs px-1.5 py-0">{pending.length}</Badge>}
             </TabsTrigger>
-            <TabsTrigger value="groups" className="flex-1 gap-2" data-testid="tab-groups">
-              <MessageSquare className="w-4 h-4" /> Groups
+            <TabsTrigger value="groups" className="flex-1 gap-1.5 text-xs sm:text-sm" data-testid="tab-groups">
+              <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Groups
             </TabsTrigger>
-            <TabsTrigger value="leaderboard" className="flex-1 gap-2" data-testid="tab-leaderboard">
-              <Trophy className="w-4 h-4" /> Leaderboard
+            <TabsTrigger value="leaderboard" className="flex-1 gap-1.5 text-xs sm:text-sm" data-testid="tab-leaderboard">
+              <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Board
+            </TabsTrigger>
+            <TabsTrigger value="playspace" className="flex-1 gap-1.5 text-xs sm:text-sm" data-testid="tab-playspace">
+              <Gamepad2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Play Space
             </TabsTrigger>
           </TabsList>
 
@@ -660,6 +713,80 @@ export default function Social() {
                   </Card>
                 );
               })}
+            </div>
+          </TabsContent>
+
+          {/* ── Play Space Tab ── */}
+          <TabsContent value="playspace" className="space-y-4">
+            <p className="text-sm text-muted-foreground">Your crew's hangout — see your friends' avatars socializing together.</p>
+
+            <div className="rounded-xl border border-border overflow-hidden"
+              style={{ background: "linear-gradient(160deg, hsl(var(--card)) 0%, hsl(var(--primary) / 0.06) 100%)", minHeight: 300 }}>
+              <div className="p-6">
+                {/* Avatar stage */}
+                <div className="flex items-end justify-center gap-8 flex-wrap py-4 min-h-[180px]">
+                  {/* Accepted friends' avatars */}
+                  {friendAvatars.filter((fa: any) => fa.config).map((fa: any) => {
+                    const friendAppearance = resolveAvatarSocial(fa.config, shopItems);
+                    return (
+                      <div key={fa.user.id} className="flex flex-col items-center gap-2" data-testid={`playspace-friend-${fa.user.id}`}>
+                        <AvatarDisplay appearance={friendAppearance} size="md" />
+                        <div className="text-center">
+                          <p className="text-xs font-semibold">{fa.user.firstName || fa.user.username}</p>
+                          <p className="text-xs text-muted-foreground">Lv {fa.user.currentLevel || 1}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* My avatar (you) */}
+                  <div className="flex flex-col items-center gap-2" data-testid="playspace-my-avatar">
+                    <div className="relative">
+                      <AvatarDisplay
+                        appearance={{ ...(myAvatarAppearance || { skinTone: "medium", hairStyle: "short", hairColor: "black", eyeColor: "brown" }), emote: myActiveEmote || undefined }}
+                        size="lg" />
+                      <div className="absolute -top-2 -right-2 bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-tight">
+                        YOU
+                      </div>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs font-semibold">{myAvatarConfig?.avatarName || (authUser as any)?.firstName || "Hero"}</p>
+                      <p className="text-xs text-muted-foreground">Lv {(authUser as any)?.currentLevel || 1}</p>
+                    </div>
+                  </div>
+
+                  {friendAvatars.length === 0 && (
+                    <div className="text-center text-muted-foreground py-4">
+                      <Users className="w-10 h-10 mx-auto mb-2 opacity-20" />
+                      <p className="text-sm">No friends in the space yet.</p>
+                      <p className="text-xs">Add friends to see them here!</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Emote toolbar */}
+                <div className="border-t border-border/50 pt-4 mt-2">
+                  <p className="text-xs text-muted-foreground mb-2 text-center">Strike a pose</p>
+                  <div className="flex items-center justify-center gap-2 flex-wrap">
+                    <Button size="sm" variant={!myActiveEmote ? "default" : "outline"} onClick={() => setMyActiveEmote(null)} data-testid="button-emote-none-ps">
+                      Idle
+                    </Button>
+                    {myOwnedEmotes.map((item: any) => (
+                      <Button key={item.id} size="sm"
+                        variant={myActiveEmote === getEmoteTypeSocial(item.id) ? "default" : "outline"}
+                        onClick={() => setMyActiveEmote(myActiveEmote === getEmoteTypeSocial(item.id) ? null : getEmoteTypeSocial(item.id))}
+                        data-testid={`button-emote-ps-${item.id}`}>
+                        {item.name}
+                      </Button>
+                    ))}
+                    {myOwnedEmotes.length === 0 && (
+                      <Link href="/avatar">
+                        <Button size="sm" variant="outline">Buy Emotes in Shop</Button>
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           </TabsContent>
         </Tabs>

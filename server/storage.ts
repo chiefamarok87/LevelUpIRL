@@ -38,6 +38,44 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: "ac-charm",   name: "Lucky Charm",       description: "Fortune favors the consistent",     category: "accessory", goldCost: 35,  rarity: "rare",      color: "#2ECC71" },
   { id: "ac-dragon",  name: "Dragon Amulet",     description: "Ancient power for modern goals",    category: "accessory", goldCost: 100, rarity: "epic",      color: "#C0392B" },
   { id: "ac-ring",    name: "Champion Ring",     description: "Symbol of total mastery",           category: "accessory", goldCost: 250, rarity: "legendary", color: "#F39C12" },
+  // Face accessories — Glasses
+  { id: "fa-glasses-basic",  name: "Classic Specs",     description: "Simple wire frames, smart look",        category: "face", goldCost: 20,  rarity: "common",    color: "#95A5A6" },
+  { id: "fa-glasses-blue",   name: "Blue Blockers",     description: "Block those rays, stay focused",        category: "face", goldCost: 50,  rarity: "rare",      color: "#2980B9" },
+  { id: "fa-glasses-gold",   name: "Gold Frames",       description: "Pure luxury eye wear",                  category: "face", goldCost: 150, rarity: "epic",      color: "#F39C12" },
+  // Face accessories — Shades
+  { id: "fa-shades-black",   name: "Cool Shades",       description: "Look effortlessly cool",               category: "face", goldCost: 30,  rarity: "common",    color: "#2C3E50" },
+  { id: "fa-shades-purple",  name: "Galaxy Vibes",      description: "Shades from another dimension",        category: "face", goldCost: 80,  rarity: "rare",      color: "#8E44AD" },
+  { id: "fa-shades-gold",    name: "Champion Shades",   description: "Reserved for champions only",          category: "face", goldCost: 250, rarity: "legendary", color: "#D4A017" },
+  // Face accessories — Earrings
+  { id: "fa-ear-silver",     name: "Silver Studs",      description: "Clean and simple",                     category: "face", goldCost: 15,  rarity: "common",    color: "#BDC3C7" },
+  { id: "fa-ear-gold",       name: "Gold Hoops",        description: "Classic gold hoops",                   category: "face", goldCost: 45,  rarity: "rare",      color: "#F39C12" },
+  { id: "fa-ear-ruby",       name: "Ruby Drops",        description: "Rare gem earrings",                    category: "face", goldCost: 130, rarity: "epic",      color: "#E74C3C" },
+  // Face accessories — Goggles
+  { id: "fa-goggles-orange", name: "Gaming Goggles",    description: "Tinted for the serious grinder",       category: "face", goldCost: 70,  rarity: "rare",      color: "#E67E22" },
+  { id: "fa-goggles-blue",   name: "Cyber Goggles",     description: "From a digital future",                category: "face", goldCost: 200, rarity: "epic",      color: "#2980B9" },
+  // Shirts
+  { id: "s-red",    name: "Warrior Red",    description: "Battle-ready fit",                 category: "shirt", goldCost: 20,  rarity: "common",    color: "#E74C3C" },
+  { id: "s-blue",   name: "Ocean Blue",     description: "Cool and calm focus",              category: "shirt", goldCost: 20,  rarity: "common",    color: "#2980B9" },
+  { id: "s-green",  name: "Forest Green",   description: "One with nature",                  category: "shirt", goldCost: 20,  rarity: "common",    color: "#27AE60" },
+  { id: "s-purple", name: "Royal Purple",   description: "Born to lead",                     category: "shirt", goldCost: 45,  rarity: "rare",      color: "#8E44AD" },
+  { id: "s-black",  name: "Shadow Black",   description: "Dark and disciplined",             category: "shirt", goldCost: 40,  rarity: "rare",      color: "#2C3E50" },
+  { id: "s-orange", name: "Sunset Fire",    description: "Burn bright every day",            category: "shirt", goldCost: 35,  rarity: "rare",      color: "#E67E22" },
+  { id: "s-teal",   name: "Champion Teal",  description: "Elite status drip",               category: "shirt", goldCost: 120, rarity: "epic",      color: "#1ABC9C" },
+  { id: "s-legend", name: "Legendary Fit",  description: "IRL Champions only",              category: "shirt", goldCost: 300, rarity: "legendary", color: "#F1C40F" },
+  // Pants
+  { id: "p-black",  name: "Black Slacks",   description: "Always classic",                   category: "pants", goldCost: 15,  rarity: "common",    color: "#2C3E50" },
+  { id: "p-blue",   name: "Blue Jeans",     description: "Everyday comfortable",             category: "pants", goldCost: 20,  rarity: "common",    color: "#2980B9" },
+  { id: "p-green",  name: "Cargo Pants",    description: "Always prepared",                  category: "pants", goldCost: 25,  rarity: "common",    color: "#27AE60" },
+  { id: "p-purple", name: "Royal Trousers", description: "Royalty in every step",            category: "pants", goldCost: 50,  rarity: "rare",      color: "#8E44AD" },
+  { id: "p-red",    name: "Dragon Pants",   description: "Fire in every step",               category: "pants", goldCost: 60,  rarity: "rare",      color: "#C0392B" },
+  { id: "p-gold",   name: "Gold Threads",   description: "Pure champion status",             category: "pants", goldCost: 150, rarity: "legendary", color: "#F39C12" },
+  // Emotes
+  { id: "e-wave",      name: "Wave",        description: "Friendly greeting for friends",   category: "emote", goldCost: 25,  rarity: "common",    color: "#3498DB" },
+  { id: "e-bow",       name: "Bow",         description: "Show respect the noble way",      category: "emote", goldCost: 40,  rarity: "rare",      color: "#1ABC9C" },
+  { id: "e-flex",      name: "Flex",        description: "Show off those gains",            category: "emote", goldCost: 50,  rarity: "rare",      color: "#E67E22" },
+  { id: "e-dance",     name: "Dance",       description: "Feel the rhythm, own the room",  category: "emote", goldCost: 80,  rarity: "rare",      color: "#9B59B6" },
+  { id: "e-celebrate", name: "Celebrate",   description: "Victory dance, you earned it",   category: "emote", goldCost: 100, rarity: "epic",      color: "#F1C40F" },
+  { id: "e-powup",     name: "Power Up",    description: "Pure energy surge",              category: "emote", goldCost: 150, rarity: "epic",      color: "#E74C3C" },
 ];
 
 export interface IStorage {
@@ -314,9 +352,7 @@ export class DatabaseStorage implements IStorage {
 
   // ── Avatar ────────────────────────────────────────────────────────────
   async seedShopItems(): Promise<void> {
-    const existing = await db.select().from(shopItems).limit(1);
-    if (existing.length > 0) return;
-    await db.insert(shopItems).values(SHOP_ITEMS);
+    await db.insert(shopItems).values(SHOP_ITEMS).onConflictDoNothing();
   }
 
   async getShopItems(): Promise<ShopItem[]> {

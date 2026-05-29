@@ -21,8 +21,16 @@ interface ShopItem {
 }
 interface AvatarConfig {
   skinTone: string; hairStyle: string; hairColor: string; eyeColor: string;
-  avatarName: string; equippedHelmet: string | null; equippedArmor: string | null;
-  equippedWeapon: string | null; equippedCape: string | null; equippedAccessory: string | null;
+  avatarName: string;
+  equippedHelmet:    string | null;
+  equippedArmor:     string | null;
+  equippedWeapon:    string | null;
+  equippedCape:      string | null;
+  equippedAccessory: string | null;
+  equippedShirt:     string | null;
+  equippedPants:     string | null;
+  equippedFace:      string | null;
+  equippedEmote:     string | null;
 }
 
 // ── Constants ─────────────────────────────────────────────────────────
@@ -76,9 +84,28 @@ const CATEGORY_SLOT: Record<string, keyof AvatarConfig> = {
   weapon:    "equippedWeapon",
   cape:      "equippedCape",
   accessory: "equippedAccessory",
+  shirt:     "equippedShirt",
+  pants:     "equippedPants",
+  face:      "equippedFace",
+  emote:     "equippedEmote",
 };
 
-const CATEGORIES = ["all", "helmet", "armor", "weapon", "cape", "accessory"];
+const CATEGORIES = ["all", "helmet", "armor", "weapon", "cape", "accessory", "shirt", "pants", "face", "emote"];
+
+function getFaceType(itemId: string | null): "glasses" | "shades" | "earrings" | "goggles" | null {
+  if (!itemId) return null;
+  if (itemId.startsWith("fa-glasses")) return "glasses";
+  if (itemId.startsWith("fa-shades"))  return "shades";
+  if (itemId.startsWith("fa-ear"))     return "earrings";
+  if (itemId.startsWith("fa-goggles")) return "goggles";
+  return null;
+}
+
+function getEmoteType(itemId: string | null): string | null {
+  if (!itemId) return null;
+  if (itemId.startsWith("e-")) return itemId.slice(2);
+  return null;
+}
 
 function resolveAppearance(config: AvatarConfig, shopItems: ShopItem[]): AvatarAppearance {
   const find = (id: string | null) => shopItems.find(i => i.id === id);
@@ -92,6 +119,11 @@ function resolveAppearance(config: AvatarConfig, shopItems: ShopItem[]): AvatarA
     weaponColor:    find(config.equippedWeapon)?.color    ?? null,
     capeColor:      find(config.equippedCape)?.color      ?? null,
     accessoryColor: find(config.equippedAccessory)?.color ?? null,
+    shirtColor:     find(config.equippedShirt)?.color     ?? null,
+    pantsColor:     find(config.equippedPants)?.color     ?? null,
+    faceType:       getFaceType(config.equippedFace),
+    faceColor:      find(config.equippedFace)?.color      ?? null,
+    emote:          getEmoteType(config.equippedEmote),
   };
 }
 
@@ -330,17 +362,18 @@ function AvatarPageLayout({
             <Card className="p-4">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Currently Equipped</h3>
               <div className="space-y-2">
-                {(["helmet","armor","weapon","cape","accessory"] as const).map(cat => {
-                  const slotKey = CATEGORY_SLOT[cat];
+                {(["shirt","pants","face","emote","helmet","armor","weapon","cape","accessory"]).map(cat => {
+                  const slotKey = CATEGORY_SLOT[cat] as keyof AvatarConfig;
                   const equippedId = config[slotKey] as string | null;
                   const item = shopItems.find(i => i.id === equippedId);
+                  if (!item && ["helmet","armor","weapon","cape","accessory"].includes(cat)) return null;
                   return (
                     <div key={cat} className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground capitalize">{cat}</span>
                       {item ? (
                         <span className="font-medium" style={{ color: item.color }}>{item.name}</span>
                       ) : (
-                        <span className="text-muted-foreground/50 text-xs">none</span>
+                        <span className="text-muted-foreground/50 text-xs">default</span>
                       )}
                     </div>
                   );
@@ -367,6 +400,13 @@ function AvatarPageLayout({
 
               {/* ── Look Tab ── */}
               <TabsContent value="look" className="space-y-6">
+                {(() => {
+                  const ownedShirts     = shopItems.filter(i => i.category === "shirt"  && ownedIds.includes(i.id));
+                  const ownedPants      = shopItems.filter(i => i.category === "pants"  && ownedIds.includes(i.id));
+                  const ownedFaceItems  = shopItems.filter(i => i.category === "face"   && ownedIds.includes(i.id));
+                  const ownedEmotes     = shopItems.filter(i => i.category === "emote"  && ownedIds.includes(i.id));
+                  return (
+                    <>
                 {/* Skin Tone */}
                 <div>
                   <h3 className="text-sm font-semibold mb-3">Skin Tone</h3>
@@ -423,6 +463,102 @@ function AvatarPageLayout({
                     ))}
                   </div>
                 </div>
+
+                {/* Shirt Color */}
+                <div>
+                  <h3 className="text-sm font-semibold mb-3">Shirt Color</h3>
+                  {ownedShirts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No shirts owned yet — visit the Shop!</p>
+                  ) : (
+                    <div className="flex gap-3 flex-wrap">
+                      <button onClick={() => onUpdateAppearance({ equippedShirt: null })}
+                        className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
+                          ${!config.equippedShirt ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
+                        style={{ background: "linear-gradient(135deg,#3D4F6A 50%,#2a3a55 50%)" }}
+                        title="Default" data-testid="button-shirt-default" />
+                      {ownedShirts.map(item => (
+                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedShirt: item.id })}
+                          className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
+                            ${config.equippedShirt === item.id ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
+                          style={{ backgroundColor: item.color }} title={item.name}
+                          data-testid={`button-shirt-${item.id}`} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Pants Color */}
+                <div>
+                  <h3 className="text-sm font-semibold mb-3">Pants Color</h3>
+                  {ownedPants.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No pants owned yet — visit the Shop!</p>
+                  ) : (
+                    <div className="flex gap-3 flex-wrap">
+                      <button onClick={() => onUpdateAppearance({ equippedPants: null })}
+                        className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
+                          ${!config.equippedPants ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
+                        style={{ background: "linear-gradient(135deg,#1E293B 50%,#111827 50%)" }}
+                        title="Default" data-testid="button-pants-default" />
+                      {ownedPants.map(item => (
+                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedPants: item.id })}
+                          className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
+                            ${config.equippedPants === item.id ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
+                          style={{ backgroundColor: item.color }} title={item.name}
+                          data-testid={`button-pants-${item.id}`} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Face Accessory */}
+                <div>
+                  <h3 className="text-sm font-semibold mb-3">Face Accessory</h3>
+                  {ownedFaceItems.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No face accessories yet — check the Shop!</p>
+                  ) : (
+                    <div className="flex gap-2 flex-wrap">
+                      <button onClick={() => onUpdateAppearance({ equippedFace: null })}
+                        className={`px-3 py-1.5 rounded-md border text-sm font-medium
+                          ${!config.equippedFace ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
+                        data-testid="button-face-none">None</button>
+                      {ownedFaceItems.map(item => (
+                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedFace: item.id })}
+                          className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors
+                            ${config.equippedFace === item.id ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
+                          data-testid={`button-face-${item.id}`}>
+                          <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Active Emote */}
+                <div>
+                  <h3 className="text-sm font-semibold mb-3">Active Emote</h3>
+                  {ownedEmotes.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No emotes owned yet — buy some in the Shop!</p>
+                  ) : (
+                    <div className="flex gap-2 flex-wrap">
+                      <button onClick={() => onUpdateAppearance({ equippedEmote: null })}
+                        className={`px-3 py-1.5 rounded-md border text-sm font-medium
+                          ${!config.equippedEmote ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
+                        data-testid="button-emote-none">None</button>
+                      {ownedEmotes.map(item => (
+                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedEmote: item.id })}
+                          className={`px-3 py-1.5 rounded-md border text-sm font-medium transition-colors
+                            ${config.equippedEmote === item.id ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
+                          data-testid={`button-emote-${item.id}`}>
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                    </>
+                  );
+                })()}
               </TabsContent>
 
               {/* ── Wardrobe Tab ── */}

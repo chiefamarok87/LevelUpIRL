@@ -318,6 +318,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (e: any) { res.status(400).json({ message: e.message || "Purchase failed" }); }
   });
 
+  app.get('/api/avatar/friends', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const friendships = await storage.getFriendships(userId);
+      const accepted = friendships.filter((f: any) => f.status === 'accepted');
+      const result = await Promise.all(
+        accepted.map(async (f: any) => {
+          const friend = f.otherUser;
+          if (!friend) return null;
+          const config = await storage.getAvatarConfig(friend.id);
+          return { user: friend, config: config || null };
+        })
+      );
+      res.json(result.filter(Boolean));
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
