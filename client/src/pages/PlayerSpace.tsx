@@ -21,6 +21,7 @@ import PlayerSpaceBackground from "@/components/playerspace/PlayerSpaceBackgroun
 import RoomDecorations from "@/components/playerspace/RoomDecorations";
 import CustomizePanel from "@/components/playerspace/CustomizePanel";
 import { WidgetShell, WidgetBody, type WidgetCtx } from "@/components/playerspace/PlayerWidgets";
+import CelebrationOverlay from "@/components/CelebrationOverlay";
 import { THEMES_BY_ID, WIDGETS_BY_ID } from "@shared/playerSpaceCatalog";
 import type { PlayerSpaceState } from "@/hooks/usePlayerSpace";
 import type { WidgetLayoutItem, DecorationItem } from "@shared/schema";
@@ -81,6 +82,17 @@ export default function PlayerSpace() {
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
   const celebrationId = useRef(0);
 
+  // Prominent quest-completion celebration (confetti + companion victory)
+  const [bigCelebration, setBigCelebration] = useState<{
+    id: number;
+    variant: "quest" | "all";
+    message: string;
+    subMessage?: string;
+  } | null>(null);
+  const prevCompletedRef = useRef(0);
+  const bigCelebReady = useRef(false);
+  const bigCelebId = useRef(0);
+
   const { data: authAvatar } = useQuery<any>({ queryKey: ["/api/avatar/config"], enabled: isAuthenticated });
   const guestAvatar = !isAuthenticated ? guestStorage.getGuestAvatarConfig() : null;
   const rawAvatar = isAuthenticated ? authAvatar : guestAvatar;
@@ -101,6 +113,35 @@ export default function PlayerSpace() {
   });
 
   useEffect(() => { checkStreak(); }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      prevCompletedRef.current = completions.length;
+      bigCelebReady.current = true;
+    }, 1200);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    const count = completions.length;
+    const total = habits.length;
+    if (bigCelebReady.current && count > prevCompletedRef.current) {
+      const allDone = total > 0 && count >= total;
+      const streakNow = user?.currentStreak || 0;
+      bigCelebId.current += 1;
+      setBigCelebration({
+        id: bigCelebId.current,
+        variant: allDone ? "all" : "quest",
+        message: allDone ? "All quests cleared!" : "Quest complete!",
+        subMessage: allDone
+          ? "Legendary work today — you've earned your rest."
+          : streakNow >= 3
+            ? `${streakNow}-day streak burning bright. Keep going!`
+            : "Nice momentum — keep it rolling.",
+      });
+    }
+    prevCompletedRef.current = count;
+  }, [completions.length, habits.length, user?.currentStreak]);
 
   const currentStreak = user?.currentStreak || 0;
   const currentLevel = user?.currentLevel || 1;
@@ -172,6 +213,17 @@ export default function PlayerSpace() {
   return (
     <div className="min-h-screen bg-background" style={buildThemeVars(space)}>
       <Header />
+
+      {bigCelebration && (
+        <CelebrationOverlay
+          key={bigCelebration.id}
+          variant={bigCelebration.variant}
+          message={bigCelebration.message}
+          subMessage={bigCelebration.subMessage}
+          avatarAppearance={avatarAppearance}
+          onDone={() => setBigCelebration(null)}
+        />
+      )}
 
       <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
         <PlayerSpaceBackground backgroundId={space.background} />

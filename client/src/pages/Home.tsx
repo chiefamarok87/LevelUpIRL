@@ -25,6 +25,7 @@ import LifeScheduler from "@/components/LifeScheduler";
 import SupportSection from "@/components/SupportSection";
 import DailyRecap from "@/components/DailyRecap";
 import AICoach from "@/components/AICoach";
+import CelebrationOverlay from "@/components/CelebrationOverlay";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { resolveAppearance, type AvatarAppearance } from "@shared/avatarCatalog";
 import RecoveryBanner from "@/components/RecoveryBanner";
@@ -83,6 +84,43 @@ export default function Home() {
 
   const [showRecap, setShowRecap] = useState(false);
   const prevLevelRef = useRef<number>(user?.currentLevel || 1);
+
+  // ── Quest completion celebration ──────────────────────────────
+  const [celebration, setCelebration] = useState<{
+    id: number;
+    variant: "quest" | "all";
+    message: string;
+    subMessage?: string;
+  } | null>(null);
+  const prevCompletedRef = useRef<number>(completions.length);
+  const celebReady = useRef(false);
+  const celebId = useRef(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => { celebReady.current = true; }, 1200);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    const count = completions.length;
+    const total = habits.length;
+    if (celebReady.current && count > prevCompletedRef.current) {
+      const allDone = total > 0 && count >= total;
+      const streakNow = user?.currentStreak || 0;
+      celebId.current += 1;
+      setCelebration({
+        id: celebId.current,
+        variant: allDone ? "all" : "quest",
+        message: allDone ? "All quests cleared!" : "Quest complete!",
+        subMessage: allDone
+          ? "Legendary work today — you've earned your rest."
+          : streakNow >= 3
+            ? `${streakNow}-day streak burning bright. Keep going!`
+            : "Nice momentum — keep it rolling.",
+      });
+    }
+    prevCompletedRef.current = count;
+  }, [completions.length, habits.length, user?.currentStreak]);
 
   // Completion history for heatmap
   const { data: authHistory = [] } = useQuery<any[]>({
@@ -172,6 +210,17 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
+
+      {celebration && (
+        <CelebrationOverlay
+          key={celebration.id}
+          variant={celebration.variant}
+          message={celebration.message}
+          subMessage={celebration.subMessage}
+          avatarAppearance={avatarAppearance}
+          onDone={() => setCelebration(null)}
+        />
+      )}
 
       <main className="container mx-auto px-4 md:px-6 lg:px-8 py-8 space-y-8">
 
