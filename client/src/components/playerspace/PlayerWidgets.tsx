@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import {
   User, Target, BarChart3, Smile, Trophy, Clock, BookOpen, Sparkles,
   Flame, Star, Award, Crown, Zap, Footprints, X, Coins, type LucideIcon,
@@ -100,36 +100,55 @@ export function WidgetShell({
   widgetId,
   editing,
   onRemove,
+  onMeasure,
   children,
 }: {
   widgetId: string;
   editing?: boolean;
   onRemove?: () => void;
+  onMeasure?: (widgetId: string, height: number) => void;
   children: ReactNode;
 }) {
   const def = WIDGETS_BY_ID[widgetId];
   const Icon = ICONS[def?.icon] ?? Sparkles;
+  // Measure the natural (unstretched) content height so the grid cell can be
+  // sized to fit it exactly — no internal scrolling.
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!onMeasure) return;
+    const el = contentRef.current;
+    if (!el) return;
+    const report = () => onMeasure(widgetId, el.scrollHeight);
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [widgetId, onMeasure]);
+
   return (
     <Card className="flex h-full w-full flex-col overflow-hidden ps-glow-ring bg-card/90 backdrop-blur-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <div className={`flex items-center gap-2 ${editing ? "widget-drag-handle cursor-move" : ""}`}>
-          <Icon className="h-4 w-4 text-primary" />
-          <span className="text-sm font-semibold font-display">{def?.name ?? widgetId}</span>
+      {/* Natural-height wrapper: its scrollHeight drives the grid cell height. */}
+      <div ref={contentRef} className="flex flex-col">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+          <div className={`flex items-center gap-2 ${editing ? "widget-drag-handle cursor-move" : ""}`}>
+            <Icon className="h-4 w-4 text-primary" />
+            <span className="text-sm font-semibold font-display">{def?.name ?? widgetId}</span>
+          </div>
+          {editing && onRemove && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={onRemove}
+              data-testid={`button-hide-widget-${widgetId}`}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
-        {editing && onRemove && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-6 w-6"
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={onRemove}
-            data-testid={`button-hide-widget-${widgetId}`}
-          >
-            <X className="h-3.5 w-3.5" />
-          </Button>
-        )}
+        <div className="p-3">{children}</div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto p-3">{children}</div>
     </Card>
   );
 }

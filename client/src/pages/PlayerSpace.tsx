@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import RGL, { WidthProvider } from "react-grid-layout/legacy";
 import "react-grid-layout/css/styles.css";
 import { Settings2, Check, Pencil, Sparkles, Users } from "lucide-react";
@@ -240,6 +240,17 @@ export default function PlayerSpace() {
     onSaveMood: saveMood, onSaveReflection: saveReflection, onTimerComplete: handleTimerComplete,
   };
 
+  // Auto-size each widget box to its content so nothing scrolls inside it.
+  // WidgetShell reports the natural pixel height of its content; we convert
+  // that into grid row units (rowHeight 32 + vertical margin 12 = 44px/row).
+  const ROW = 32;
+  const MARGIN_Y = 12;
+  const pxToUnits = (px: number) => Math.ceil((px + MARGIN_Y + 4) / (ROW + MARGIN_Y));
+  const [widgetHeights, setWidgetHeights] = useState<Record<string, number>>({});
+  const handleMeasure = useCallback((id: string, px: number) => {
+    setWidgetHeights((prev) => (Math.abs((prev[id] ?? -1) - px) < 2 ? prev : { ...prev, [id]: px }));
+  }, []);
+
   // Force every widget to be a full-width horizontal panel and stack them
   // vertically. This also migrates any legacy narrow (w<12) layout persisted in
   // localStorage / the DB — those would otherwise render as cramped columns.
@@ -248,9 +259,12 @@ export default function PlayerSpace() {
     .sort((a, b) => (a.y - b.y) || (a.x - b.x))
     .reduce<WidgetLayoutItem[]>((acc, item) => {
       const def = WIDGETS_BY_ID[item.i]?.defaultSize;
-      // Keep the user's height only if the item is already migrated (full width);
-      // otherwise fall back to the catalog default for the horizontal panel.
-      const h = item.w === 12 ? item.h : (def?.h ?? item.h);
+      const measured = widgetHeights[item.i];
+      // Prefer the measured content height; fall back to the catalog default
+      // until the first measurement arrives.
+      const h = measured
+        ? Math.max(def?.minH ?? 2, pxToUnits(measured))
+        : (item.w === 12 ? item.h : (def?.h ?? item.h));
       const y = acc.reduce((sum, p) => sum + p.h, 0);
       acc.push({ ...item, x: 0, w: 12, y, h, minW: def?.minW, minH: def?.minH });
       return acc;
@@ -335,8 +349,7 @@ export default function PlayerSpace() {
               rowHeight={32}
               margin={[12, 12]}
               isDraggable={editing}
-              isResizable={editing}
-              resizeHandles={["s"]}
+              isResizable={false}
               draggableHandle=".widget-drag-handle"
               onLayoutChange={handleLayoutChange}
               compactType="vertical"
@@ -346,6 +359,7 @@ export default function PlayerSpace() {
                   <WidgetShell
                     widgetId={item.i}
                     editing={editing}
+                    onMeasure={handleMeasure}
                     onRemove={() => save({ layouts: { ...space.layouts, [space.activeLayout]: layout.filter((w) => w.i !== item.i) } })}
                   >
                     <WidgetBody id={item.i} ctx={ctx} />
