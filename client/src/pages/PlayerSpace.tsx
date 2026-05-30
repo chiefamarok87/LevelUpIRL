@@ -26,6 +26,7 @@ import { THEMES_BY_ID, WIDGETS_BY_ID } from "@shared/playerSpaceCatalog";
 import type { PlayerSpaceState } from "@/hooks/usePlayerSpace";
 import type { WidgetLayoutItem, DecorationItem } from "@shared/schema";
 import { resolveAppearance, type AvatarAppearance } from "@shared/avatarCatalog";
+import { evaluateMilestone, initialBaseline, type MilestoneBaseline } from "@/lib/celebrationLogic";
 
 const Grid: any = WidthProvider(RGL as any);
 type Layout = { i: string; x: number; y: number; w: number; h: number; minW?: number; minH?: number };
@@ -82,7 +83,11 @@ export default function PlayerSpace() {
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
   const celebrationId = useRef(0);
 
-  // Prominent quest-completion + level-up celebration (confetti + companion)
+  // Prominent quest-completion + level-up celebration (confetti + companion).
+  // The decision logic lives in @/lib/celebrationLogic (pure + unit-tested):
+  // it records a baseline on the first loaded pass (so the default → real-value
+  // jump on load never fires), celebrates genuine increases afterwards, and lets
+  // a level-up win over a simultaneous quest completion.
   const [bigCelebration, setBigCelebration] = useState<{
     id: number;
     variant: "quest" | "all" | "levelup";
@@ -90,11 +95,10 @@ export default function PlayerSpace() {
     subMessage?: string;
     level?: number;
   } | null>(null);
-  const prevCompletedRef = useRef(0);
-  const bigCelebReady = useRef(false);
+  const milestoneRef = useRef<MilestoneBaseline>(
+    initialBaseline(user?.currentLevel || 1, 0),
+  );
   const bigCelebId = useRef(0);
-  const prevLevelRef = useRef<number>(user?.currentLevel || 1);
-  const levelReady = useRef(false);
 
   const { data: authAvatar } = useQuery<any>({ queryKey: ["/api/avatar/config"], enabled: isAuthenticated });
   const guestAvatar = !isAuthenticated ? guestStorage.getGuestAvatarConfig() : null;
@@ -117,63 +121,31 @@ export default function PlayerSpace() {
 
   useEffect(() => { checkStreak(); }, []);
 
-  // Quest-completion celebration. We wait for the real completions to load, then
-  // the first loaded render only records the baseline (no celebration), so the
-  // initial 0 → N jump on load never fires. Only genuine increases afterwards
-  // celebrate — regardless of how long loading took.
+  // Quest-completion + level-up celebration. A single evaluator handles both so
+  // the level-up reliably wins when a completion also crosses a level.
   useEffect(() => {
-    if (!completionsLoaded) return;
-    const count = completions.length;
-    const total = habits.length;
-    if (!bigCelebReady.current) {
-      prevCompletedRef.current = count;
-      bigCelebReady.current = true;
-      return;
-    }
-    if (count > prevCompletedRef.current) {
-      const allDone = total > 0 && count >= total;
-      const streakNow = user?.currentStreak || 0;
-      bigCelebId.current += 1;
-      setBigCelebration({
-        id: bigCelebId.current,
-        variant: allDone ? "all" : "quest",
-        message: allDone ? "All quests cleared!" : "Quest complete!",
-        subMessage: allDone
-          ? "Legendary work today — you've earned your rest."
-          : streakNow >= 3
-            ? `${streakNow}-day streak burning bright. Keep going!`
-            : "Nice momentum — keep it rolling.",
-      });
-    }
-    prevCompletedRef.current = count;
-  }, [completions.length, habits.length, user?.currentStreak, completionsLoaded]);
-
-  // Celebrate crossing into a new level — the biggest milestone. This effect
-  // is declared AFTER the quest effect so that when a completion triggers both
-  // in the same render, the level-up celebration wins (the bigger reward). We
-  // wait for the real user data to load, then the first loaded render only
-  // records the baseline level (no celebration), so the default 1 → real-level
-  // jump on load never fires a false celebration, no matter how long loading takes.
-  useEffect(() => {
-    if (!isLoaded) return;
     const lvl = user?.currentLevel || 1;
-    if (!levelReady.current) {
-      prevLevelRef.current = lvl;
-      levelReady.current = true;
-      return;
-    }
-    if (lvl > prevLevelRef.current) {
+    const { baseline, celebration: next } = evaluateMilestone(milestoneRef.current, {
+      loaded: isLoaded && completionsLoaded,
+      level: lvl,
+      completedCount: completions.length,
+      totalHabits: habits.length,
+      streak: user?.currentStreak || 0,
+      levelTitle: getLevelTitle(lvl),
+    });
+    milestoneRef.current = baseline;
+    if (next) {
       bigCelebId.current += 1;
-      setBigCelebration({
-        id: bigCelebId.current,
-        variant: "levelup",
-        level: lvl,
-        message: `Level ${lvl} reached!`,
-        subMessage: `You're now a ${getLevelTitle(lvl)}.`,
-      });
-      prevLevelRef.current = lvl;
+      setBigCelebration({ id: bigCelebId.current, ...next });
     }
-  }, [user?.currentLevel, isLoaded]);
+  }, [
+    user?.currentLevel,
+    completions.length,
+    habits.length,
+    user?.currentStreak,
+    isLoaded,
+    completionsLoaded,
+  ]);
 
   const currentStreak = user?.currentStreak || 0;
   const currentLevel = user?.currentLevel || 1;

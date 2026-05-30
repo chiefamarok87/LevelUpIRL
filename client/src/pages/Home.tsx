@@ -28,6 +28,7 @@ import AICoach from "@/components/AICoach";
 import CelebrationOverlay from "@/components/CelebrationOverlay";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { resolveAppearance, type AvatarAppearance } from "@shared/avatarCatalog";
+import { evaluateMilestone, initialBaseline, type MilestoneBaseline } from "@/lib/celebrationLogic";
 import RecoveryBanner from "@/components/RecoveryBanner";
 import AnalyticsHeatmap from "@/components/AnalyticsHeatmap";
 import { Button } from "@/components/ui/button";
@@ -83,9 +84,12 @@ export default function Home() {
   const { reflection: todayReflection, saveReflection } = useReflection(today, refreshRecentReflections);
 
   const [showRecap, setShowRecap] = useState(false);
-  const prevLevelRef = useRef<number>(user?.currentLevel || 1);
 
   // ── Quest completion + level-up celebration ───────────────────
+  // The decision logic lives in @/lib/celebrationLogic (pure + unit-tested):
+  // it records a baseline on the first loaded pass (so the default → real-value
+  // jump on load never fires), celebrates genuine increases afterwards, and lets
+  // a level-up win over a simultaneous quest completion.
   const [celebration, setCelebration] = useState<{
     id: number;
     variant: "quest" | "all" | "levelup";
@@ -93,41 +97,10 @@ export default function Home() {
     subMessage?: string;
     level?: number;
   } | null>(null);
-  const prevCompletedRef = useRef<number>(completions.length);
-  const celebReady = useRef(false);
-  const levelReady = useRef(false);
+  const milestoneRef = useRef<MilestoneBaseline>(
+    initialBaseline(user?.currentLevel || 1, completions.length),
+  );
   const celebId = useRef(0);
-
-  // Quest-completion celebration. We wait for the real completions to load, then
-  // the first loaded render only records the baseline (no celebration) so the
-  // initial 0 → N jump on load never fires. Only genuine increases afterwards
-  // celebrate — regardless of how long loading took.
-  useEffect(() => {
-    if (!completionsLoaded) return;
-    const count = completions.length;
-    const total = habits.length;
-    if (!celebReady.current) {
-      prevCompletedRef.current = count;
-      celebReady.current = true;
-      return;
-    }
-    if (count > prevCompletedRef.current) {
-      const allDone = total > 0 && count >= total;
-      const streakNow = user?.currentStreak || 0;
-      celebId.current += 1;
-      setCelebration({
-        id: celebId.current,
-        variant: allDone ? "all" : "quest",
-        message: allDone ? "All quests cleared!" : "Quest complete!",
-        subMessage: allDone
-          ? "Legendary work today — you've earned your rest."
-          : streakNow >= 3
-            ? `${streakNow}-day streak burning bright. Keep going!`
-            : "Nice momentum — keep it rolling.",
-      });
-    }
-    prevCompletedRef.current = count;
-  }, [completions.length, habits.length, user?.currentStreak, completionsLoaded]);
 
   // Completion history for heatmap
   const { data: authHistory = [] } = useQuery<any[]>({
@@ -174,30 +147,31 @@ export default function Home() {
 
   useEffect(() => { checkStreak(); }, []);
 
-  // Track level ups — celebrate crossing into a new level. We wait for the real
-  // user data to load, then the first loaded render only records the baseline
-  // level (no celebration), so the default 1 → real-level jump on load never
-  // fires a false celebration, no matter how long loading takes.
+  // Quest-completion + level-up celebration. A single evaluator handles both so
+  // the level-up reliably wins when a completion also crosses a level.
   useEffect(() => {
-    if (!isLoaded) return;
     const lvl = user?.currentLevel || 1;
-    if (!levelReady.current) {
-      prevLevelRef.current = lvl;
-      levelReady.current = true;
-      return;
-    }
-    if (lvl > prevLevelRef.current) {
+    const { baseline, celebration: next } = evaluateMilestone(milestoneRef.current, {
+      loaded: isLoaded && completionsLoaded,
+      level: lvl,
+      completedCount: completions.length,
+      totalHabits: habits.length,
+      streak: user?.currentStreak || 0,
+      levelTitle: getLevelTitleHome(lvl),
+    });
+    milestoneRef.current = baseline;
+    if (next) {
       celebId.current += 1;
-      setCelebration({
-        id: celebId.current,
-        variant: "levelup",
-        level: lvl,
-        message: `Level ${lvl} reached!`,
-        subMessage: `You're now a ${getLevelTitleHome(lvl)}.`,
-      });
-      prevLevelRef.current = lvl;
+      setCelebration({ id: celebId.current, ...next });
     }
-  }, [user?.currentLevel, isLoaded]);
+  }, [
+    user?.currentLevel,
+    completions.length,
+    habits.length,
+    user?.currentStreak,
+    isLoaded,
+    completionsLoaded,
+  ]);
 
   const handleCompleteHabit = (id: string) => {
     const habit = habits.find((h: any) => h.id === id);
@@ -418,7 +392,7 @@ export default function Home() {
         dailyXP={dailyXP}
         moodLogged={!!todayMood}
         moodType={todayMoodValue}
-        prevLevel={prevLevelRef.current}
+        prevLevel={milestoneRef.current.prevLevel}
       />
     </div>
   );

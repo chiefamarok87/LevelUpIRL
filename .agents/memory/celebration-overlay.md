@@ -14,13 +14,16 @@ larger reward in the gamified loop.
 When a single habit completion both completes a quest AND crosses a level, the
 **level-up celebration must win** over the quest/all celebration.
 
-**Why:** they share one celebration state slot; the last effect to run in a
-render overwrites the others. Order the level-up detection effect *after* the
-quest-completion effect on every page that hosts the overlay, or the level-up
-moment silently gets clobbered.
+**Why:** the decision now lives in one pure evaluator (`evaluateMilestone` in
+`client/src/lib/celebrationLogic.ts`) used by both Home and PlayerSpace. It
+checks level-up *before* quest in a single pass, so priority no longer depends
+on React effect ordering. (Previously two separate effects encoded priority by
+declaration order — fragile, easy to clobber.)
 
-**How to apply:** check effect declaration order whenever adding/editing
-celebration triggers on Home and PlayerSpace.
+**How to apply:** keep all milestone variants flowing through `evaluateMilestone`
+so priority stays explicit; don't reintroduce per-page detection effects.
+Regression coverage: `server/__tests__/celebrationFlow.test.tsx` (pure-logic
+cases + SSR render of the levelup overlay testids).
 
 ## Initial-load false positives
 Level/quest detection compares against a previous-value ref. On first load the
