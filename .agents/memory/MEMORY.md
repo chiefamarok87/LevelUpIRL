@@ -1,1 +1,2 @@
 - [Avatar System V2](avatar-system-v2.md) — layered SVG humanoid + data-driven cosmetic catalog; unlock rules must be enforced server-side, not just UI.
+- [react-grid-layout v2 legacy entry](react-grid-layout-v2.md) — installed RGL is v2; import from `react-grid-layout/legacy` to get v1-style WidthProvider API.

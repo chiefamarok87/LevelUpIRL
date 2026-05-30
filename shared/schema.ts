@@ -4,6 +4,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   varchar,
@@ -201,3 +202,51 @@ export const userItems = pgTable("user_items", {
   purchasedAt: timestamp("purchased_at").defaultNow(),
 });
 export type UserItem = typeof userItems.$inferSelect;
+
+// ── Player Space ────────────────────────────────────────────────────────────────
+
+export type WidgetLayoutItem = {
+  i: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  minW?: number;
+  minH?: number;
+};
+
+export type DecorationItem = {
+  id: string;     // unique instance id
+  type: string;   // decoration catalog id
+  x: number;      // 0..100 (% of room width)
+  y: number;      // 0..100 (% of room height)
+  scale?: number; // 0.5..2
+};
+
+export const playerSpace = pgTable("player_space", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).unique().notNull(),
+  background: varchar("background").notNull().default("gamer-bedroom"),
+  theme: varchar("theme").notNull().default("default"),
+  primaryColor: varchar("primary_color"),
+  accentColor: varchar("accent_color"),
+  glowColor: varchar("glow_color"),
+  activeLayout: varchar("active_layout").notNull().default("Default"),
+  layouts: jsonb("layouts").$type<Record<string, WidgetLayoutItem[]>>().notNull().default(sql`'{}'::jsonb`),
+  decorations: jsonb("decorations").$type<DecorationItem[]>().notNull().default(sql`'[]'::jsonb`),
+  likes: integer("likes").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPlayerSpaceSchema = createInsertSchema(playerSpace).omit({ id: true, updatedAt: true, likes: true });
+export type InsertPlayerSpace = z.infer<typeof insertPlayerSpaceSchema>;
+export type PlayerSpace = typeof playerSpace.$inferSelect;
+
+// One like per (owner, liker) pair — prevents repeat/self likes and keeps the
+// likes counter on playerSpace authoritative via atomic increments.
+export const spaceLikes = pgTable("space_likes", {
+  ownerId: varchar("owner_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  likerId: varchar("liker_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.likerId] }),
+]);

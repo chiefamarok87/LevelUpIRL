@@ -6,6 +6,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Landing from "@/pages/Landing";
 import Home from "@/pages/Home";
+import PlayerSpace from "@/pages/PlayerSpace";
+import SpaceView from "@/pages/SpaceView";
 import Social from "@/pages/Social";
 import AvatarPage from "@/pages/Avatar";
 import NotFound from "@/pages/not-found";
@@ -13,10 +15,12 @@ import NotFound from "@/pages/not-found";
 function Router() {
   return (
     <Switch>
-      <Route path="/"       component={Home} />
-      <Route path="/social" component={Social} />
-      <Route path="/avatar" component={AvatarPage} />
-      <Route path="/about"  component={Landing} />
+      <Route path="/"            component={PlayerSpace} />
+      <Route path="/space/:userId" component={SpaceView} />
+      <Route path="/classic"     component={Home} />
+      <Route path="/social"      component={Social} />
+      <Route path="/avatar"      component={AvatarPage} />
+      <Route path="/about"       component={Landing} />
       <Route component={NotFound} />
     </Switch>
   );

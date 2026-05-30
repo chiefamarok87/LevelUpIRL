@@ -1,16 +1,17 @@
 import {
   users, habits, dailyCompletions, moods, reflections,
   friendships, groups, groupMembers, messages,
-  avatarConfig, shopItems, userItems,
+  avatarConfig, shopItems, userItems, playerSpace, spaceLikes,
   type User, type UpsertUser, type Habit, type InsertHabit,
   type DailyCompletion, type InsertDailyCompletion,
   type Mood, type InsertMood, type Reflection, type InsertReflection,
   type Friendship, type Group, type InsertGroup, type GroupMember, type Message,
   type AvatarConfig, type InsertAvatarConfig, type ShopItem, type UserItem,
+  type PlayerSpace, type InsertPlayerSpace,
 } from "@shared/schema";
 import { COSMETICS } from "@shared/avatarCatalog";
 import { db } from "./db";
-import { eq, and, gte, desc, or, ilike, ne } from "drizzle-orm";
+import { eq, and, gte, desc, or, ilike, ne, sql } from "drizzle-orm";
 
 // ── Shop items seed data (derived from the shared catalog) ─────────────────────
 export const SHOP_ITEMS: ShopItem[] = COSMETICS;
@@ -68,6 +69,10 @@ export interface IStorage {
   seedShopItems(): Promise<void>;
   getUserItems(userId: string): Promise<UserItem[]>;
   purchaseItem(userId: string, itemId: string): Promise<UserItem>;
+  // Player Space
+  getPlayerSpace(userId: string): Promise<PlayerSpace | undefined>;
+  upsertPlayerSpace(userId: string, config: Partial<InsertPlayerSpace>): Promise<PlayerSpace>;
+  likeSpace(ownerId: string, likerId: string): Promise<{ likes: number; alreadyLiked: boolean }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -322,6 +327,37 @@ export class DatabaseStorage implements IStorage {
     await this.spendGold(userId, item.goldCost);
     const [ui] = await db.insert(userItems).values({ userId, itemId }).returning();
     return ui;
+  }
+
+  // ── Player Space ──────────────────────────────────────────────────────
+  async getPlayerSpace(userId: string): Promise<PlayerSpace | undefined> {
+    const [ps] = await db.select().from(playerSpace).where(eq(playerSpace.userId, userId));
+    return ps;
+  }
+
+  async upsertPlayerSpace(userId: string, config: Partial<typeof playerSpace.$inferInsert>): Promise<PlayerSpace> {
+    const existing = await this.getPlayerSpace(userId);
+    if (existing) {
+      const [updated] = await db.update(playerSpace).set({ ...config, updatedAt: new Date() }).where(eq(playerSpace.userId, userId)).returning();
+      return updated;
+    }
+    const [created] = await db.insert(playerSpace).values({ userId, ...config }).returning();
+    return created;
+  }
+
+  async likeSpace(ownerId: string, likerId: string): Promise<{ likes: number; alreadyLiked: boolean }> {
+    // Record the like; primary key (ownerId, likerId) prevents duplicates.
+    const inserted = await db.insert(spaceLikes).values({ ownerId, likerId }).onConflictDoNothing().returning();
+    const alreadyLiked = inserted.length === 0;
+    if (!alreadyLiked) {
+      // Atomic increment that also creates the space row if it doesn't exist yet.
+      await db.insert(playerSpace).values({ userId: ownerId, likes: 1 }).onConflictDoUpdate({
+        target: playerSpace.userId,
+        set: { likes: sql`${playerSpace.likes} + 1` },
+      });
+    }
+    const existing = await this.getPlayerSpace(ownerId);
+    return { likes: existing?.likes ?? 0, alreadyLiked };
   }
 }
 

@@ -3,8 +3,87 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage, SHOP_ITEMS } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertHabitSchema, insertDailyCompletionSchema, insertMoodSchema, insertReflectionSchema, insertGroupSchema } from "@shared/schema";
+import { insertHabitSchema, insertDailyCompletionSchema, insertMoodSchema, insertReflectionSchema, insertGroupSchema, playerSpace } from "@shared/schema";
 import { COSMETICS_BY_ID, isItemUnlocked, isItemPurchasable, isItemValidForSlot, EQUIP_SLOTS, EDITABLE_CONFIG_KEYS } from "@shared/avatarCatalog";
+import { BACKGROUNDS_BY_ID, THEMES_BY_ID, DECORATIONS_BY_ID, WIDGET_IDS, isUnlocked as isPsUnlocked, isValidHslTriplet, defaultPlayerSpace } from "@shared/playerSpaceCatalog";
+
+type PlayerSpaceInsert = typeof playerSpace.$inferInsert;
+
+function clampNum(v: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+type PsSanitizeResult =
+  | { ok: true; data: Partial<PlayerSpaceInsert> }
+  | { ok: false; message: string };
+
+function sanitizePlayerSpaceUpdate(body: any, userLevel: number): PsSanitizeResult {
+  const data: Partial<PlayerSpaceInsert> = {};
+  if (!body || typeof body !== "object") return { ok: false, message: "Invalid body" };
+
+  if (body.background !== undefined) {
+    const bg = BACKGROUNDS_BY_ID[body.background];
+    if (!bg) return { ok: false, message: "Unknown background" };
+    if (!isPsUnlocked(bg.requiredLevel, userLevel)) return { ok: false, message: `${bg.name} is locked` };
+    data.background = bg.id;
+  }
+  if (body.theme !== undefined) {
+    const th = THEMES_BY_ID[body.theme];
+    if (!th) return { ok: false, message: "Unknown theme" };
+    if (!isPsUnlocked(th.requiredLevel, userLevel)) return { ok: false, message: `${th.name} is locked` };
+    data.theme = th.id;
+  }
+  for (const key of ["primaryColor", "accentColor", "glowColor"] as const) {
+    if (body[key] !== undefined) {
+      if (body[key] === null || body[key] === "") data[key] = null;
+      else if (isValidHslTriplet(body[key])) data[key] = String(body[key]).trim();
+      else return { ok: false, message: `Invalid ${key}` };
+    }
+  }
+  if (body.decorations !== undefined) {
+    if (!Array.isArray(body.decorations)) return { ok: false, message: "Invalid decorations" };
+    data.decorations = body.decorations.slice(0, 40).reduce((acc: any[], d: any) => {
+      const def = DECORATIONS_BY_ID[d?.type];
+      if (def && isPsUnlocked(def.requiredLevel, userLevel)) {
+        acc.push({
+          id: typeof d.id === "string" ? d.id : crypto.randomUUID(),
+          type: def.id,
+          x: clampNum(d.x, 0, 100, 50),
+          y: clampNum(d.y, 0, 100, 50),
+          scale: clampNum(d.scale, 0.5, 2, 1),
+        });
+      }
+      return acc;
+    }, []);
+  }
+  if (body.layouts !== undefined) {
+    if (typeof body.layouts !== "object" || body.layouts === null || Array.isArray(body.layouts)) {
+      return { ok: false, message: "Invalid layouts" };
+    }
+    const cleanLayouts: Record<string, any[]> = {};
+    for (const [name, items] of Object.entries(body.layouts).slice(0, 20)) {
+      if (!Array.isArray(items)) continue;
+      cleanLayouts[String(name).slice(0, 40)] = items
+        .filter((it: any) => WIDGET_IDS.includes(it?.i))
+        .map((it: any) => ({
+          i: it.i,
+          x: clampNum(it.x, 0, 11, 0),
+          y: clampNum(it.y, 0, 1000, 0),
+          w: clampNum(it.w, 1, 12, 3),
+          h: clampNum(it.h, 1, 40, 4),
+          ...(it.minW != null ? { minW: clampNum(it.minW, 1, 12, 2) } : {}),
+          ...(it.minH != null ? { minH: clampNum(it.minH, 1, 40, 3) } : {}),
+        }));
+    }
+    data.layouts = cleanLayouts;
+  }
+  if (body.activeLayout !== undefined) {
+    data.activeLayout = String(body.activeLayout).slice(0, 40);
+  }
+  return { ok: true, data };
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -366,6 +445,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       res.json(result.filter(Boolean));
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  // ── Player Space ────────────────────────────────────────────────────────
+  app.get('/api/player-space', isAuthenticated, async (req: any, res) => {
+    try {
+      const ps = await storage.getPlayerSpace(req.user.claims.sub);
+      res.json(ps || { userId: req.user.claims.sub, ...defaultPlayerSpace() });
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  app.put('/api/player-space', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      const result = sanitizePlayerSpaceUpdate(req.body, user?.currentLevel ?? 1);
+      if (!result.ok) return res.status(400).json({ message: result.message });
+      res.json(await storage.upsertPlayerSpace(userId, result.data));
+    } catch (e: any) { res.status(400).json({ message: e.message || "Failed" }); }
+  });
+
+  app.get('/api/player-space/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const targetId = req.params.userId;
+      const [owner, ps, avatar] = await Promise.all([
+        storage.getUser(targetId),
+        storage.getPlayerSpace(targetId),
+        storage.getAvatarConfig(targetId),
+      ]);
+      if (!owner) return res.status(404).json({ message: "Player not found" });
+      res.json({
+        owner: {
+          id: owner.id,
+          firstName: owner.firstName,
+          lastName: owner.lastName,
+          profileImageUrl: owner.profileImageUrl,
+          currentLevel: owner.currentLevel,
+          currentStreak: owner.currentStreak,
+          totalXP: owner.totalXP,
+        },
+        space: ps || { userId: targetId, ...defaultPlayerSpace() },
+        avatar: avatar || null,
+      });
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  app.post('/api/player-space/:userId/like', isAuthenticated, async (req: any, res) => {
+    try {
+      const likerId = req.user.claims.sub;
+      const ownerId = req.params.userId;
+      if (ownerId === likerId) return res.status(400).json({ message: "You can't like your own space" });
+      const owner = await storage.getUser(ownerId);
+      if (!owner) return res.status(404).json({ message: "Player not found" });
+      const { likes, alreadyLiked } = await storage.likeSpace(ownerId, likerId);
+      res.json({ likes, alreadyLiked });
     } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 

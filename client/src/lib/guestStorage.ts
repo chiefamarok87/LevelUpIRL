@@ -1,4 +1,5 @@
 // Guest mode using localStorage for unauthenticated users
+import { defaultPlayerSpace } from "@shared/playerSpaceCatalog";
 
 type QuestType = "daily" | "side" | "boss";
 
@@ -342,6 +343,25 @@ export function guestPurchaseItem(itemId: string, goldCost: number): { user: Gue
   return { user, items };
 }
 
+// ── Player Space ──────────────────────────────────────────────────────
+const SPACE_KEY = 'level-up-irl-player-space';
+
+export function getGuestPlayerSpace() {
+  const base = defaultPlayerSpace();
+  const stored = localStorage.getItem(SPACE_KEY);
+  if (stored) {
+    try { return { ...base, ...JSON.parse(stored) }; } catch { return base; }
+  }
+  return base;
+}
+
+export function saveGuestPlayerSpace(config: Record<string, unknown>) {
+  const current = getGuestPlayerSpace();
+  const updated = { ...current, ...config };
+  localStorage.setItem(SPACE_KEY, JSON.stringify(updated));
+  return updated;
+}
+
 export function exportGuestData(): GuestData {
   return getGuestData();
 }
@@ -350,4 +370,5 @@ export function clearGuestData() {
   localStorage.removeItem(GUEST_KEY);
   localStorage.removeItem(AVATAR_KEY);
   localStorage.removeItem(ITEMS_KEY);
+  localStorage.removeItem(SPACE_KEY);
 }
