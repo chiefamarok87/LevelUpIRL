@@ -456,6 +456,22 @@ export default function Social() {
     fresh.forEach((e: any) => seenEmoteIds.current.add(e.id));
     if (!emotesInitialized.current) { emotesInitialized.current = true; return; }
     if (fresh.length === 0) return;
+    // Keep the loaded reaction-history list live: prepend newly-received emotes
+    // (those targeted at me) so the player doesn't have to reload. Only do this
+    // once history has been opened/loaded, since the initial load already
+    // includes anything that arrived before then. Dedupe by emote id.
+    if (historyLoaded.current) {
+      const received = fresh.filter((e: any) => e.recipientId === myId);
+      if (received.length > 0) {
+        setReactionHistory(prev => {
+          const existing = new Set(prev.map((p: any) => p.id));
+          const toAdd = received.filter((e: any) => !existing.has(e.id));
+          if (toAdd.length === 0) return prev;
+          // `fresh` is oldest-first; reverse so the newest ends up at the top.
+          return [...toAdd.reverse(), ...prev];
+        });
+      }
+    }
     const newReactions: Reaction[] = fresh.map((e: any) => ({
       key: e.id, targetId: e.recipientId, emote: e.emote, senderName: e.senderName || 'A friend',
     }));
