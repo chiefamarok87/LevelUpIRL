@@ -22,7 +22,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
 import AvatarDisplay from "@/components/AvatarDisplay";
-import { resolveAppearance, type AvatarAppearance } from "@shared/avatarCatalog";
+import { resolveAppearance, COSMETICS, isItemUnlocked, type AvatarAppearance } from "@shared/avatarCatalog";
 
 function resolveAvatarSocial(config: any): AvatarAppearance {
   return resolveAppearance(config);
@@ -261,8 +261,8 @@ export default function Social() {
     queryKey: ['/api/avatar/config'],
     enabled: isAuthenticated,
   });
-  const { data: shopItems = [] } = useQuery<any[]>({
-    queryKey: ['/api/avatar/shop'],
+  const { data: myItems = [] } = useQuery<{ itemId: string }[]>({
+    queryKey: ['/api/avatar/items'],
     enabled: isAuthenticated,
   });
 
@@ -326,7 +326,11 @@ export default function Social() {
   const pending   = friendships.filter((f: any) => f.status === 'pending' && f.receiverId === myId);
   const sent      = friendships.filter((f: any) => f.status === 'pending' && f.senderId === myId);
   const myGroupIds = new Set(myGroups.map((g: any) => g.id));
-  const myOwnedEmotes = shopItems.filter((i: any) => i.category === 'emote' && (myAvatarConfig?.ownedItems || []).includes(i.id));
+  const myOwnedItemIds = myItems.map((i) => i.itemId);
+  const myLevel = (authUser as any)?.currentLevel || 1;
+  const myOwnedEmotes = COSMETICS.filter(
+    (i) => i.category === 'emote' && isItemUnlocked(i, myOwnedItemIds, myLevel),
+  );
   const myAvatarAppearance: AvatarAppearance | null = myAvatarConfig ? resolveAvatarSocial(myAvatarConfig) : null;
 
   const isAlreadyFriend = (userId: string) =>

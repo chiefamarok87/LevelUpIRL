@@ -2,7 +2,7 @@
 // Single source of truth for the layered humanoid avatar system. Imported by
 // both the client (builder UI + renderer) and the server (shop seed + API).
 
-export type Rarity = "common" | "rare" | "epic" | "legendary";
+export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 
 export type CosmeticLayer =
   | "top"
@@ -42,10 +42,11 @@ export interface ColorOption {
 }
 
 // ── Rarity metadata ──────────────────────────────────────────────────────────
-export const RARITY_ORDER: Rarity[] = ["common", "rare", "epic", "legendary"];
+export const RARITY_ORDER: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
 
 export const RARITY_META: Record<Rarity, { label: string; hex: string; glow: string }> = {
   common:    { label: "Common",    hex: "#94A3B8", glow: "rgba(148,163,184,0.0)"  },
+  uncommon:  { label: "Uncommon",  hex: "#22C55E", glow: "rgba(34,197,94,0.40)"   },
   rare:      { label: "Rare",      hex: "#3B82F6", glow: "rgba(59,130,246,0.45)"  },
   epic:      { label: "Epic",      hex: "#A855F7", glow: "rgba(168,85,247,0.55)"  },
   legendary: { label: "Legendary", hex: "#F59E0B", glow: "rgba(245,158,11,0.65)"  },
@@ -212,9 +213,9 @@ const c = (
 export const COSMETICS: CosmeticItem[] = [
   // ── Tops ──
   c("top-tee-white",   "Basic Tee",        "A clean everyday tee",            "top", "common", 0,   "#E5E7EB", "tee", "free"),
-  c("top-tee-red",     "Warrior Red",      "Battle-ready fit",                "top", "common", 20,  "#E74C3C", "tee"),
-  c("top-tee-blue",    "Ocean Blue",       "Cool and calm focus",             "top", "common", 20,  "#2980B9", "tee"),
-  c("top-tee-green",   "Forest Green",     "One with nature",                 "top", "common", 20,  "#27AE60", "tee"),
+  c("top-tee-red",     "Warrior Red",      "Battle-ready fit",                "top", "uncommon", 20,  "#E74C3C", "tee"),
+  c("top-tee-blue",    "Ocean Blue",       "Cool and calm focus",             "top", "uncommon", 20,  "#2980B9", "tee"),
+  c("top-tee-green",   "Forest Green",     "One with nature",                 "top", "uncommon", 20,  "#27AE60", "tee"),
   c("top-tank-black",  "Gym Tank",         "Show those gains",                "top", "common", 25,  "#2C3E50", "tank"),
   c("top-hoodie-gray", "Street Hoodie",    "Hooded streetwear staple",        "top", "rare",   45,  "#475569", "hoodie"),
   c("top-hoodie-purple","Royal Hoodie",    "Born to lead",                    "top", "rare",   55,  "#8E44AD", "hoodie"),
@@ -227,8 +228,8 @@ export const COSMETICS: CosmeticItem[] = [
 
   // ── Bottoms ──
   c("bot-pants-blue",  "Blue Jeans",       "Everyday comfortable",            "bottom", "common", 0,   "#3B5998", "pants", "free"),
-  c("bot-pants-black", "Black Slacks",     "Always classic",                  "bottom", "common", 15,  "#2C3E50", "pants"),
-  c("bot-joggers-gray","Joggers",          "Relaxed training fit",            "bottom", "common", 20,  "#64748B", "joggers"),
+  c("bot-pants-black", "Black Slacks",     "Always classic",                  "bottom", "uncommon", 15,  "#2C3E50", "pants"),
+  c("bot-joggers-gray","Joggers",          "Relaxed training fit",            "bottom", "uncommon", 20,  "#64748B", "joggers"),
   c("bot-shorts-red",  "Athletic Shorts",  "Built for movement",             "bottom", "common", 18,  "#C0392B", "shorts"),
   c("bot-cargo-green", "Cargo Pants",      "Always prepared",                 "bottom", "rare",   30,  "#3E5C3A", "cargo"),
   c("bot-pants-purple","Royal Trousers",   "Royalty in every step",           "bottom", "rare",   50,  "#8E44AD", "pants"),
@@ -237,15 +238,15 @@ export const COSMETICS: CosmeticItem[] = [
 
   // ── Footwear ──
   c("foot-sneak-white","Fresh Sneakers",   "Crisp everyday kicks",            "footwear", "common", 0,   "#F1F1F1", "sneakers", "free"),
-  c("foot-sneak-red",  "Runner Reds",      "Fast and bold",                   "footwear", "common", 20,  "#E74C3C", "sneakers"),
+  c("foot-sneak-red",  "Runner Reds",      "Fast and bold",                   "footwear", "uncommon", 20,  "#E74C3C", "sneakers"),
   c("foot-boots-brown","Trail Boots",      "Go anywhere",                     "footwear", "rare",   35,  "#5C3A21", "boots"),
   c("foot-hightop",    "High Tops",        "Court-ready style",               "footwear", "rare",   40,  "#2C3E50", "hightops"),
   c("foot-armor-steel","Steel Boots",      "Heavy armored footwear",          "footwear", "epic",   80,  "#5D7A8C", "armorboots"),
   c("foot-cosmic",     "Cosmic Kicks",     "Walk among the stars",            "footwear", "legendary",200, "#3B3F8C", "hightops", "level", 12),
 
   // ── Headwear ──
-  c("head-cap-black",  "Ball Cap",         "Classic curved brim",             "headwear", "common", 25,  "#2C3E50", "cap"),
-  c("head-beanie-gray","Knit Beanie",      "Warm and casual",                 "headwear", "common", 25,  "#64748B", "beanie"),
+  c("head-cap-black",  "Ball Cap",         "Classic curved brim",             "headwear", "uncommon", 25,  "#2C3E50", "cap"),
+  c("head-beanie-gray","Knit Beanie",      "Warm and casual",                 "headwear", "uncommon", 25,  "#64748B", "beanie"),
   c("head-bandana-red","Bandana",          "Tied and ready",                  "headwear", "rare",   35,  "#C0392B", "bandana"),
   c("head-hood-shadow","Shadow Hood",      "For the dedicated",               "headwear", "rare",   55,  "#2C3E50", "hood"),
   c("head-phones",     "Headphones",       "Locked into the grind",           "headwear", "rare",   50,  "#1F2937", "headphones"),
@@ -253,7 +254,7 @@ export const COSMETICS: CosmeticItem[] = [
   c("head-crown",      "Champion Crown",   "Worn only by IRL Champions",      "headwear", "legendary",300, "#F1C40F", "crown", "level", 15),
 
   // ── Accessories (face / jewelry) ──
-  c("acc-glasses",     "Classic Specs",    "Smart wire frames",               "accessory", "common", 20,  "#3A3A3A", "glasses"),
+  c("acc-glasses",     "Classic Specs",    "Smart wire frames",               "accessory", "uncommon", 20,  "#3A3A3A", "glasses"),
   c("acc-shades",      "Cool Shades",      "Look effortlessly cool",          "accessory", "common", 30,  "#1C1C22", "shades"),
   c("acc-shades-gold", "Champion Shades",  "Reserved for champions",          "accessory", "legendary",250, "#E8B423", "shades", "level", 14),
   c("acc-earrings",    "Gold Hoops",       "Classic gold hoops",              "accessory", "rare",   45,  "#E8B423", "earrings"),
@@ -281,7 +282,7 @@ export const COSMETICS: CosmeticItem[] = [
   c("fx-shadow",       "Shadow Aura",      "Dark discipline",                 "effect", "legendary",300, "#6C4AB6", "shadow", "level", 16),
 
   // ── Emotes ──
-  c("emote-wave",      "Wave",             "Friendly greeting",               "emote", "common", 25,  "#3498DB", "wave"),
+  c("emote-wave",      "Wave",             "Friendly greeting",               "emote", "uncommon", 25,  "#3498DB", "wave"),
   c("emote-flex",      "Flex",             "Show off those gains",            "emote", "rare",   50,  "#E67E22", "flex"),
   c("emote-dance",     "Dance",            "Feel the rhythm",                 "emote", "rare",   80,  "#9B59B6", "dance"),
   c("emote-pushup",    "Push-Up",          "Drop and give me twenty",         "emote", "rare",   60,  "#27AE60", "pushup"),

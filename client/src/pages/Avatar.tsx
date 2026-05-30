@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
   ChevronLeft, Coins, ShoppingBag, Palette, Package, Pencil, Check,
-  Shuffle, FlipHorizontal2, ZoomIn, ZoomOut, Save, Search, Lock,
+  Shuffle, FlipHorizontal2, ZoomIn, ZoomOut, Save, Search, Lock, RotateCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -254,6 +254,7 @@ function AvatarPageLayout({
   const [nameInput, setNameInput] = useState(config.avatarName);
   const [flip, setFlip] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
   const [search, setSearch] = useState("");
   const [layerFilter, setLayerFilter] = useState<CosmeticLayer | "all">("all");
   const [rarityFilter, setRarityFilter] = useState<Rarity | "all">("all");
@@ -344,7 +345,7 @@ function AvatarPageLayout({
               <div className="w-full flex items-center justify-center overflow-hidden rounded-md bg-gradient-to-b from-muted/20 to-transparent py-2" style={{ minHeight: 290 }}>
                 <div
                   className="transition-transform"
-                  style={{ transform: `scaleX(${flip ? -1 : 1}) scale(${zoom})`, transformOrigin: "center" }}
+                  style={{ transform: `rotate(${rotation}deg) scaleX(${flip ? -1 : 1}) scale(${zoom})`, transformOrigin: "center" }}
                   data-testid="avatar-preview"
                 >
                   <AvatarDisplay appearance={appearance} size="xl" />
@@ -355,6 +356,9 @@ function AvatarPageLayout({
               <div className="flex items-center justify-center gap-2 flex-wrap">
                 <Button size="icon" variant="outline" onClick={() => setFlip(f => !f)} data-testid="button-flip">
                   <FlipHorizontal2 className="w-4 h-4" />
+                </Button>
+                <Button size="icon" variant="outline" onClick={() => setRotation(r => (r + 90) % 360)} data-testid="button-rotate">
+                  <RotateCw className="w-4 h-4" />
                 </Button>
                 <Button size="icon" variant="outline" onClick={() => setZoom(z => Math.max(0.7, +(z - 0.15).toFixed(2)))} data-testid="button-zoom-out">
                   <ZoomOut className="w-4 h-4" />
