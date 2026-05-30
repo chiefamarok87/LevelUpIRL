@@ -22,6 +22,12 @@ export const EMOTE_WINDOW_MS = 30_000;
 // window, to keep a single friend from being flooded with identical reactions.
 export const EMOTE_COOLDOWN_MS = 3_000;
 
+// Emotes are only ever read for a short period (live reactions + catching up on
+// missed reactions), so anything older than this retention window is purged to
+// keep the table from growing unbounded. Kept generously larger than the live
+// window so a player returning after a few days still sees what they missed.
+export const EMOTE_RETENTION_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
+
 // ── Shop items seed data (derived from the shared catalog) ─────────────────────
 export const SHOP_ITEMS: ShopItem[] = COSMETICS;
 
@@ -77,6 +83,7 @@ export interface IStorage {
   getMissedEmotes(userId: string): Promise<RecentEmote[]>;
   getEmoteHistory(userId: string, limit: number, before?: Date): Promise<RecentEmote[]>;
   markEmotesSeen(userId: string): Promise<void>;
+  purgeOldEmotes(): Promise<number>;
   // Avatar
   getAvatarConfig(userId: string): Promise<AvatarConfig | undefined>;
   upsertAvatarConfig(userId: string, config: Partial<InsertAvatarConfig>): Promise<AvatarConfig>;
@@ -375,6 +382,13 @@ export class DatabaseStorage implements IStorage {
 
   async markEmotesSeen(userId: string): Promise<void> {
     await db.update(users).set({ emotesSeenAt: new Date() }).where(eq(users.id, userId));
+  }
+
+  async purgeOldEmotes(): Promise<number> {
+    const cutoff = new Date(Date.now() - EMOTE_RETENTION_MS);
+    const deleted = await db.delete(avatarEmotes)
+      .where(lt(avatarEmotes.createdAt, cutoff)).returning({ id: avatarEmotes.id });
+    return deleted.length;
   }
 
   // ── Avatar ────────────────────────────────────────────────────────────

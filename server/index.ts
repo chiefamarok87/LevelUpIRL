@@ -1,6 +1,24 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { storage } from "./storage";
+
+// How often the background job that purges stale emote rows runs.
+const EMOTE_PURGE_INTERVAL_MS = 60 * 60 * 1000; // hourly
+
+function startEmotePurgeJob() {
+  const run = async () => {
+    try {
+      const removed = await storage.purgeOldEmotes();
+      if (removed > 0) log(`purged ${removed} old emote(s)`);
+    } catch (err) {
+      log(`emote purge failed: ${(err as Error).message}`);
+    }
+  };
+  void run();
+  const timer = setInterval(run, EMOTE_PURGE_INTERVAL_MS);
+  timer.unref?.();
+}
 
 const app = express();
 app.use(express.json());
@@ -38,6 +56,10 @@ app.use((req, res, next) => {
 
 (async () => {
   const server = await registerRoutes(app);
+
+  // Periodically remove emote rows older than the retention window so the
+  // avatar_emotes table doesn't grow unbounded with data that's never read.
+  startEmotePurgeJob();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
