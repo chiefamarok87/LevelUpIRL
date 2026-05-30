@@ -122,9 +122,19 @@ async function main(): Promise<void> {
       check("set unknown theme -> 400", th.status === 400, `status ${th.status}`);
     }
 
-    // 6. A low-level user CAN add an unlocked decoration; locked ones are dropped.
-    //    (Decorations are filtered server-side rather than rejected, so the
-    //    request still succeeds but the locked item must not be persisted.)
+    // 6a. A low-level user CAN save a set of unlocked decorations.
+    {
+      const r = await api(lowbie, "PUT", "/api/player-space", {
+        decorations: [{ type: FREE_DECO, x: 10, y: 20, scale: 1 }],
+      });
+      check("save unlocked decorations -> 200", r.status === 200, `status ${r.status}`);
+      const types = (r.json?.decorations ?? []).map((d: any) => d.type);
+      check("unlocked decoration kept", types.includes(FREE_DECO), `got ${JSON.stringify(types)}`);
+    }
+
+    // 6b. A level-locked decoration is REJECTED with a clear message (consistent
+    //     with locked backgrounds/themes) instead of being silently dropped, and
+    //     the previously-saved decorations are left untouched.
     {
       const r = await api(lowbie, "PUT", "/api/player-space", {
         decorations: [
@@ -132,10 +142,20 @@ async function main(): Promise<void> {
           { type: LOCKED_DECO, x: 30, y: 40, scale: 1 },
         ],
       });
-      check("save decorations -> 200", r.status === 200, `status ${r.status}`);
-      const types = (r.json?.decorations ?? []).map((d: any) => d.type);
-      check("unlocked decoration kept", types.includes(FREE_DECO), `got ${JSON.stringify(types)}`);
-      check("level-locked decoration dropped", !types.includes(LOCKED_DECO), `got ${JSON.stringify(types)}`);
+      check("set level-locked decoration -> 400", r.status === 400, `status ${r.status}`);
+      check("locked decoration error names the item", /locked/i.test(r.json?.message ?? ""), `got ${r.json?.message}`);
+      const get = await api(lowbie, "GET", "/api/player-space");
+      const types = (get.json?.decorations ?? []).map((d: any) => d.type);
+      check("rejected decoration did not persist", !types.includes(LOCKED_DECO), `got ${JSON.stringify(types)}`);
+      check("prior decorations preserved after rejection", types.includes(FREE_DECO), `got ${JSON.stringify(types)}`);
+    }
+
+    // 6c. An unknown decoration id is rejected.
+    {
+      const r = await api(lowbie, "PUT", "/api/player-space", {
+        decorations: [{ type: "does-not-exist", x: 1, y: 1, scale: 1 }],
+      });
+      check("set unknown decoration -> 400", r.status === 400, `status ${r.status}`);
     }
 
     // 7. Valid HSL color triplets are accepted; invalid ones are rejected.

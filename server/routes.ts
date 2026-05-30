@@ -44,19 +44,20 @@ function sanitizePlayerSpaceUpdate(body: any, userLevel: number): PsSanitizeResu
   }
   if (body.decorations !== undefined) {
     if (!Array.isArray(body.decorations)) return { ok: false, message: "Invalid decorations" };
-    data.decorations = body.decorations.slice(0, 40).reduce((acc: any[], d: any) => {
+    const cleanDecorations: any[] = [];
+    for (const d of body.decorations.slice(0, 40)) {
       const def = DECORATIONS_BY_ID[d?.type];
-      if (def && isPsUnlocked(def.requiredLevel, userLevel)) {
-        acc.push({
-          id: typeof d.id === "string" ? d.id : crypto.randomUUID(),
-          type: def.id,
-          x: clampNum(d.x, 0, 100, 50),
-          y: clampNum(d.y, 0, 100, 50),
-          scale: clampNum(d.scale, 0.5, 2, 1),
-        });
-      }
-      return acc;
-    }, []);
+      if (!def) return { ok: false, message: "Unknown decoration" };
+      if (!isPsUnlocked(def.requiredLevel, userLevel)) return { ok: false, message: `${def.name} is locked` };
+      cleanDecorations.push({
+        id: typeof d.id === "string" ? d.id : crypto.randomUUID(),
+        type: def.id,
+        x: clampNum(d.x, 0, 100, 50),
+        y: clampNum(d.y, 0, 100, 50),
+        scale: clampNum(d.scale, 0.5, 2, 1),
+      });
+    }
+    data.decorations = cleanDecorations;
   }
   if (body.layouts !== undefined) {
     if (typeof body.layouts !== "object" || body.layouts === null || Array.isArray(body.layouts)) {
