@@ -46,12 +46,12 @@ waitForPort = 5000
 name = "test"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "npx tsx server/__tests__/avatarFlow.test.ts && npx tsx server/__tests__/playerSpaceFlow.test.ts && npx tsx server/__tests__/emoteFlow.test.ts && npx tsx server/__tests__/emoteThrottleFlow.test.ts && npx tsx server/__tests__/celebrationFlow.test.tsx"
-
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npx tsx server/__tests__/avatarFlow.test.ts && npx tsx server/__tests__/playerSpaceFlow.test.ts && npx tsx server/__tests__/emoteFlow.test.ts && npx tsx server/__tests__/emoteThrottleFlow.test.ts && npx tsx server/__tests__/reducedMotionFlow.test.tsx && npx tsx server/__tests__/celebrationFlow.test.tsx"
 
 [agent]
 integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_database:1.0.0"]
