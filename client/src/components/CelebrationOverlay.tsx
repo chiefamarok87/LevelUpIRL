@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Trophy } from "lucide-react";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { type AvatarAppearance } from "@shared/avatarCatalog";
@@ -9,6 +9,24 @@ interface CelebrationOverlayProps {
   subMessage?: string;
   avatarAppearance?: AvatarAppearance | null;
   onDone: () => void;
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return false;
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const handler = (e: MediaQueryListEvent) => setReduced(e.matches);
+    setReduced(mq.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
+  return reduced;
 }
 
 const CONFETTI_COLORS = [
@@ -27,6 +45,7 @@ export default function CelebrationOverlay({
   onDone,
 }: CelebrationOverlayProps) {
   const isAll = variant === "all";
+  const reducedMotion = usePrefersReducedMotion();
   const duration = isAll ? 3800 : 2600;
 
   const pieces = useMemo(() => {
@@ -54,34 +73,42 @@ export default function CelebrationOverlay({
       className="fixed inset-0 z-[100] pointer-events-none overflow-hidden"
       data-testid="overlay-celebration"
     >
-      {/* Confetti */}
-      {pieces.map((p) => (
-        <span
-          key={p.id}
-          className="absolute top-0"
-          style={{
-            left: `${p.left}%`,
-            width: p.size,
-            height: p.size,
-            background: p.color,
-            borderRadius: p.rounded ? "9999px" : "2px",
-            animation: `celebrate-confetti-fall ${p.dur}s linear ${p.delay}s forwards`,
-          }}
-        />
-      ))}
+      {/* Confetti — omitted entirely when the user prefers reduced motion */}
+      {!reducedMotion &&
+        pieces.map((p) => (
+          <span
+            key={p.id}
+            className="absolute top-0"
+            style={{
+              left: `${p.left}%`,
+              width: p.size,
+              height: p.size,
+              background: p.color,
+              borderRadius: p.rounded ? "9999px" : "2px",
+              animation: `celebrate-confetti-fall ${p.dur}s linear ${p.delay}s forwards`,
+            }}
+          />
+        ))}
 
       {isAll ? (
         // Big, centered moment for clearing every quest
         <div
           className="absolute left-1/2 top-[28%] -translate-x-1/2 -translate-y-1/2 w-[min(92vw,360px)] text-center"
-          style={{ animation: "celebrate-pop-in 0.55s cubic-bezier(.2,.8,.2,1) both" }}
+          style={{
+            animation: reducedMotion
+              ? "celebrate-fade-in 0.3s ease-out both"
+              : "celebrate-pop-in 0.55s cubic-bezier(.2,.8,.2,1) both",
+          }}
         >
           <div className="rounded-xl border border-primary/30 bg-background/95 backdrop-blur-sm shadow-2xl px-6 py-6 flex flex-col items-center gap-3">
             <div className="relative flex items-center justify-center">
-              <span className="celebrate-ring" />
+              {!reducedMotion && <span className="celebrate-ring" />}
               {avatarAppearance ? (
                 <AvatarDisplay
-                  appearance={{ ...avatarAppearance, emote: "victory" }}
+                  appearance={{
+                    ...avatarAppearance,
+                    emote: reducedMotion ? null : "victory",
+                  }}
                   size="md"
                 />
               ) : (
@@ -109,7 +136,11 @@ export default function CelebrationOverlay({
         // Compact toast for a single quest completion
         <div
           className="absolute left-1/2 top-20 w-[min(92vw,380px)]"
-          style={{ animation: "celebrate-pop-in-x 0.45s cubic-bezier(.2,.8,.2,1) both" }}
+          style={{
+            animation: reducedMotion
+              ? "celebrate-fade-in-x 0.3s ease-out both"
+              : "celebrate-pop-in-x 0.45s cubic-bezier(.2,.8,.2,1) both",
+          }}
         >
           <div className="rounded-xl border border-primary/30 bg-background/95 backdrop-blur-sm shadow-xl px-4 py-3 flex items-center gap-3">
             <div className="shrink-0">
@@ -117,7 +148,10 @@ export default function CelebrationOverlay({
                 <div className="w-12 h-12 rounded-full bg-muted/40 border border-border overflow-hidden flex items-center justify-center">
                   <div style={{ marginTop: -2, marginLeft: -18, pointerEvents: "none" }}>
                     <AvatarDisplay
-                      appearance={{ ...avatarAppearance, emote: "celebrate" }}
+                      appearance={{
+                        ...avatarAppearance,
+                        emote: reducedMotion ? null : "celebrate",
+                      }}
                       size="sm"
                     />
                   </div>
