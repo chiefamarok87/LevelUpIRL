@@ -138,6 +138,12 @@ export default function Home() {
     queryKey: ['/api/avatar/config'],
     enabled: isAuthenticated,
   });
+
+  // Emotes received since last visit — surfaced as a badge on the Community link.
+  const { data: missedEmotes = [] } = useQuery<any[]>({
+    queryKey: ['/api/avatar/emotes/missed'],
+    enabled: isAuthenticated,
+  });
   const guestAvatar = !isAuthenticated ? guestStorage.getGuestAvatarConfig() : null;
   const rawAvatar = isAuthenticated ? authAvatar : guestAvatar;
 
@@ -277,9 +283,17 @@ export default function Home() {
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <Link href="/social">
-                  <Button variant="outline" size="sm" className="gap-2" data-testid="button-go-social">
+                  <Button variant="outline" size="sm" className="gap-2 relative" data-testid="button-go-social">
                     <Users className="w-3.5 h-3.5" />
                     Community
+                    {isAuthenticated && missedEmotes.length > 0 && (
+                      <span
+                        className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center leading-none"
+                        data-testid="badge-home-missed-emotes"
+                      >
+                        {missedEmotes.length}
+                      </span>
+                    )}
                   </Button>
                 </Link>
                 <Button

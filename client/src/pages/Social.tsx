@@ -273,6 +273,13 @@ export default function Social() {
 
   const myId: string = (authUser as any)?.id || (authUser as any)?.claims?.sub || '';
   const [myActiveEmote, setMyActiveEmote] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState('friends');
+
+  // A frozen snapshot of emotes received while away, captured before they are
+  // marked as seen so the "while you were away" feed persists for this session.
+  const [awayEmotes, setAwayEmotes] = useState<any[]>([]);
+  const awayCaptured = useRef(false);
+  const seenMarked = useRef(false);
 
   // Transient floating reactions shown over avatars in the play space.
   interface Reaction { key: string; targetId: string; emote: string; senderName: string; }
@@ -298,6 +305,13 @@ export default function Social() {
     queryKey: ['/api/avatar/emotes'],
     enabled: isAuthenticated,
     refetchInterval: 3000,
+  });
+
+  // Emotes received since the last visit — used to notify the player of
+  // reactions that arrived while they were away from the play space.
+  const { data: missedEmotes = [] } = useQuery<any[]>({
+    queryKey: ['/api/avatar/emotes/missed'],
+    enabled: isAuthenticated,
   });
 
   const { data: friendships = [], refetch: refetchFriends } = useQuery<any[]>({
@@ -363,6 +377,30 @@ export default function Social() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/avatar/emotes'] }); },
     onError: (e: any) => toast({ title: e?.message || "Could not send emote", variant: "destructive" }),
   });
+
+  const markEmotesSeenMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/avatar/emotes/seen');
+      return res.json();
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/avatar/emotes/missed'] }); },
+  });
+
+  // Capture a session snapshot of away-emotes once, then mark them seen the
+  // first time the player opens the play space so the indicator clears.
+  useEffect(() => {
+    if (!awayCaptured.current && missedEmotes.length > 0) {
+      setAwayEmotes(missedEmotes);
+      awayCaptured.current = true;
+    }
+  }, [missedEmotes]);
+
+  useEffect(() => {
+    if (activeTab === 'playspace' && missedEmotes.length > 0 && !seenMarked.current) {
+      seenMarked.current = true;
+      markEmotesSeenMutation.mutate();
+    }
+  }, [activeTab, missedEmotes.length]);
 
   // Turn newly-arrived persisted emotes into transient floating reactions. The
   // first poll is used only to seed "seen" ids so we don't replay a backlog.
@@ -502,7 +540,7 @@ export default function Social() {
           </div>
         </div>
 
-        <Tabs defaultValue="friends">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="w-full mb-6" data-testid="tabs-social">
             <TabsTrigger value="friends" className="flex-1 gap-1.5 text-xs sm:text-sm" data-testid="tab-friends">
               <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Friends
@@ -516,6 +554,9 @@ export default function Social() {
             </TabsTrigger>
             <TabsTrigger value="playspace" className="flex-1 gap-1.5 text-xs sm:text-sm" data-testid="tab-playspace">
               <Gamepad2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Play Space
+              {missedEmotes.length > 0 && (
+                <Badge className="ml-1 text-xs px-1.5 py-0" data-testid="badge-missed-emotes">{missedEmotes.length}</Badge>
+              )}
             </TabsTrigger>
           </TabsList>
 
@@ -782,6 +823,35 @@ export default function Social() {
           {/* ── Play Space Tab ── */}
           <TabsContent value="playspace" className="space-y-4">
             <p className="text-sm text-muted-foreground">Your crew's hangout — tap a friend's avatar to send them an emote, and watch reactions pop up live.</p>
+
+            {awayEmotes.length > 0 && (
+              <Card className="p-4" data-testid="card-away-emotes">
+                <div className="flex items-center gap-2 mb-3">
+                  <Smile className="w-4 h-4 text-primary" />
+                  <h3 className="text-sm font-semibold">
+                    While you were away · {awayEmotes.length} reaction{awayEmotes.length !== 1 ? 's' : ''}
+                  </h3>
+                </div>
+                <div className="space-y-1.5">
+                  {awayEmotes.map((e: any) => {
+                    const meta = EMOTE_META(e.emote);
+                    const Icon = meta.Icon;
+                    return (
+                      <div key={e.id} className="flex items-center gap-2.5 text-sm" data-testid={`away-emote-${e.id}`}>
+                        <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: `${meta.color}22` }}>
+                          <Icon className="w-3.5 h-3.5" style={{ color: meta.color }} />
+                        </div>
+                        <span className="flex-1 min-w-0">
+                          <span className="font-medium">{e.senderName}</span>
+                          <span className="text-muted-foreground"> sent you a {meta.name}</span>
+                        </span>
+                        {e.createdAt && <span className="text-xs text-muted-foreground shrink-0">{timeAgo(e.createdAt)}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
 
             <div className="rounded-xl border border-border overflow-hidden"
               style={{ background: "linear-gradient(160deg, hsl(var(--card)) 0%, hsl(var(--primary) / 0.06) 100%)", minHeight: 300 }}>

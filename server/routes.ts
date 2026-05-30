@@ -454,6 +454,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
+  // Emotes received since the user last viewed their reactions, so they can
+  // catch up on anything that arrived while they were away.
+  app.get('/api/avatar/emotes/missed', isAuthenticated, async (req: any, res) => {
+    try { res.json(await storage.getMissedEmotes(req.user.claims.sub)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  app.post('/api/avatar/emotes/seen', isAuthenticated, async (req: any, res) => {
+    try { await storage.markEmotesSeen(req.user.claims.sub); res.json({ ok: true }); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
   app.post('/api/avatar/emote', isAuthenticated, async (req: any, res) => {
     try {
       const senderId = req.user.claims.sub;

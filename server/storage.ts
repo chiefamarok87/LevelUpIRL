@@ -69,6 +69,8 @@ export interface IStorage {
   sendGroupMessage(senderId: string, groupId: string, content: string): Promise<Message>;
   sendEmote(senderId: string, recipientId: string, emote: string): Promise<AvatarEmote>;
   getRecentEmotes(userId: string): Promise<RecentEmote[]>;
+  getMissedEmotes(userId: string): Promise<RecentEmote[]>;
+  markEmotesSeen(userId: string): Promise<void>;
   // Avatar
   getAvatarConfig(userId: string): Promise<AvatarConfig | undefined>;
   upsertAvatarConfig(userId: string, config: Partial<InsertAvatarConfig>): Promise<AvatarConfig>;
@@ -320,6 +322,26 @@ export class DatabaseStorage implements IStorage {
       ...r,
       senderName: (await this.getUser(r.senderId))?.firstName || 'A friend',
     })));
+  }
+
+  async getMissedEmotes(userId: string): Promise<RecentEmote[]> {
+    // Emotes the user received since they last viewed their reactions. Unlike
+    // getRecentEmotes (a live 30s window over the whole visible crew), this is
+    // scoped to emotes targeted directly at the user so they can catch up on
+    // anything they missed while away.
+    const user = await this.getUser(userId);
+    const since = user?.emotesSeenAt ?? new Date(0);
+    const rows = await db.select().from(avatarEmotes).where(
+      and(eq(avatarEmotes.recipientId, userId), gte(avatarEmotes.createdAt, since)),
+    ).orderBy(desc(avatarEmotes.createdAt));
+    return Promise.all(rows.map(async r => ({
+      ...r,
+      senderName: (await this.getUser(r.senderId))?.firstName || 'A friend',
+    })));
+  }
+
+  async markEmotesSeen(userId: string): Promise<void> {
+    await db.update(users).set({ emotesSeenAt: new Date() }).where(eq(users.id, userId));
   }
 
   // ── Avatar ────────────────────────────────────────────────────────────
