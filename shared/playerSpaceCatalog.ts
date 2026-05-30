@@ -102,15 +102,16 @@ export interface WidgetDef {
   defaultSize: { w: number; h: number; minW: number; minH: number };
 }
 
+// The avatar is rendered as a permanent hero banner at the top of the space
+// (not a draggable widget), so it is intentionally absent from this catalog.
 export const WIDGETS: WidgetDef[] = [
-  { id: "avatar",       name: "Avatar",       icon: "User",       description: "Your character, level and XP.",   defaultSize: { w: 3, h: 8, minW: 3, minH: 7 } },
-  { id: "quests",       name: "Quests",       icon: "Target",     description: "Today's habits and quests.",      defaultSize: { w: 6, h: 11, minW: 3, minH: 6 } },
-  { id: "stats",        name: "Stats",        icon: "BarChart3",  description: "Streak, XP and completions.",     defaultSize: { w: 3, h: 8, minW: 2, minH: 5 } },
-  { id: "mood",         name: "Mood",         icon: "Smile",      description: "Log and track your mood.",        defaultSize: { w: 3, h: 7, minW: 3, minH: 5 } },
-  { id: "achievements", name: "Achievements", icon: "Trophy",     description: "Badges and milestones.",          defaultSize: { w: 3, h: 7, minW: 3, minH: 5 } },
-  { id: "schedule",     name: "Schedule",     icon: "Clock",      description: "Time-block focus sessions.",      defaultSize: { w: 6, h: 9, minW: 4, minH: 6 } },
-  { id: "reflection",   name: "Reflection",   icon: "BookOpen",   description: "Daily journal entries.",          defaultSize: { w: 6, h: 7, minW: 3, minH: 5 } },
-  { id: "coach",        name: "AI Coach",     icon: "Sparkles",   description: "Personalized encouragement.",     defaultSize: { w: 6, h: 6, minW: 3, minH: 4 } },
+  { id: "quests",       name: "Quests",       icon: "Target",     description: "Today's habits and quests.",      defaultSize: { w: 6, h: 11, minW: 4, minH: 8 } },
+  { id: "stats",        name: "Stats",        icon: "BarChart3",  description: "Streak, XP and completions.",     defaultSize: { w: 6, h: 8, minW: 3, minH: 7 } },
+  { id: "mood",         name: "Mood",         icon: "Smile",      description: "Log and track your mood.",        defaultSize: { w: 4, h: 8, minW: 3, minH: 7 } },
+  { id: "achievements", name: "Achievements", icon: "Trophy",     description: "Badges and milestones.",          defaultSize: { w: 4, h: 9, minW: 4, minH: 8 } },
+  { id: "schedule",     name: "Schedule",     icon: "Clock",      description: "Time-block focus sessions.",      defaultSize: { w: 6, h: 10, minW: 4, minH: 8 } },
+  { id: "reflection",   name: "Reflection",   icon: "BookOpen",   description: "Daily journal entries.",          defaultSize: { w: 6, h: 9, minW: 4, minH: 7 } },
+  { id: "coach",        name: "AI Coach",     icon: "Sparkles",   description: "Personalized encouragement.",     defaultSize: { w: 4, h: 9, minW: 3, minH: 7 } },
 ];
 
 export const WIDGET_IDS = WIDGETS.map((w) => w.id);
@@ -119,19 +120,17 @@ export const WIDGET_IDS = WIDGETS.map((w) => w.id);
 
 export const DEFAULT_LAYOUTS: Record<string, WidgetLayoutItem[]> = {
   Default: [
-    { i: "avatar",       x: 0, y: 0,  w: 3, h: 8,  minW: 3, minH: 7 },
-    { i: "stats",        x: 3, y: 0,  w: 3, h: 8,  minW: 2, minH: 5 },
-    { i: "quests",       x: 6, y: 0,  w: 6, h: 11, minW: 3, minH: 6 },
-    { i: "mood",         x: 0, y: 8,  w: 3, h: 7,  minW: 3, minH: 5 },
-    { i: "achievements", x: 3, y: 8,  w: 3, h: 7,  minW: 3, minH: 5 },
-    { i: "coach",        x: 6, y: 11, w: 6, h: 6,  minW: 3, minH: 4 },
-    { i: "schedule",     x: 0, y: 15, w: 6, h: 9,  minW: 4, minH: 6 },
-    { i: "reflection",   x: 6, y: 17, w: 6, h: 7,  minW: 3, minH: 5 },
+    { i: "quests",       x: 0, y: 0,  w: 6, h: 11, minW: 4, minH: 8 },
+    { i: "stats",        x: 6, y: 0,  w: 6, h: 8,  minW: 3, minH: 7 },
+    { i: "mood",         x: 0, y: 11, w: 4, h: 8,  minW: 3, minH: 7 },
+    { i: "achievements", x: 4, y: 11, w: 4, h: 9,  minW: 4, minH: 8 },
+    { i: "coach",        x: 8, y: 8,  w: 4, h: 9,  minW: 3, minH: 7 },
+    { i: "schedule",     x: 0, y: 20, w: 6, h: 10, minW: 4, minH: 8 },
+    { i: "reflection",   x: 6, y: 20, w: 6, h: 9,  minW: 4, minH: 7 },
   ],
   Minimal: [
-    { i: "avatar", x: 0, y: 0, w: 4, h: 8,  minW: 3, minH: 7 },
-    { i: "stats",  x: 4, y: 0, w: 4, h: 8,  minW: 2, minH: 5 },
-    { i: "quests", x: 8, y: 0, w: 4, h: 11, minW: 3, minH: 6 },
+    { i: "quests", x: 0, y: 0, w: 8, h: 11, minW: 4, minH: 8 },
+    { i: "stats",  x: 8, y: 0, w: 4, h: 8,  minW: 3, minH: 7 },
   ],
 };
 

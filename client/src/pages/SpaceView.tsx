@@ -119,17 +119,31 @@ export default function SpaceView() {
           </Button>
         </div>
 
-        <div className="relative z-10 mx-auto grid max-w-4xl gap-4 px-3 pb-24 sm:grid-cols-2 md:px-4">
-          <WidgetShell widgetId="avatar">
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-              <AvatarDisplay appearance={appearance || undefined} size="lg" />
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Level {owner.currentLevel}</p>
-                <h3 className="text-lg font-bold font-display" data-testid="text-owner-name">{displayName}</h3>
+        <div className="relative z-10 mx-auto max-w-4xl px-3 pb-2 md:px-4">
+          <Card className="flex flex-wrap items-center gap-4 ps-glow-ring bg-card/85 p-4 backdrop-blur-sm sm:gap-6 sm:p-5">
+            <div className="shrink-0">
+              <AvatarDisplay appearance={appearance || undefined} size="md" />
+            </div>
+            <div className="min-w-[200px] flex-1 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">Level {owner.currentLevel}</p>
+              <h2 className="text-2xl font-bold font-display leading-tight" data-testid="text-owner-name">{displayName}</h2>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1">
+                <span className="flex items-center gap-1.5 text-sm">
+                  <Flame className="h-4 w-4 text-chart-1" />
+                  <span className="font-mono font-bold">{owner.currentStreak}</span>
+                  <span className="text-xs text-muted-foreground">Day Streak</span>
+                </span>
+                <span className="flex items-center gap-1.5 text-sm">
+                  <Trophy className="h-4 w-4 text-primary" />
+                  <span className="font-mono font-bold">{owner.totalXP.toLocaleString()}</span>
+                  <span className="text-xs text-muted-foreground">Total XP</span>
+                </span>
               </div>
             </div>
-          </WidgetShell>
+          </Card>
+        </div>
 
+        <div className="relative z-10 mx-auto grid max-w-4xl gap-4 px-3 pb-24 sm:grid-cols-2 md:px-4">
           <WidgetShell widgetId="stats">
             <div className="space-y-3">
               <StatsCard title="Current Streak" value={`${owner.currentStreak} days`} icon={Flame} iconColor="text-chart-1" />

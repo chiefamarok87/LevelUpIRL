@@ -134,34 +134,46 @@ export function WidgetShell({
   );
 }
 
+export function AvatarHero({ ctx }: { ctx: WidgetCtx }) {
+  return (
+    <Card className="flex flex-wrap items-center gap-4 ps-glow-ring bg-card/85 p-4 backdrop-blur-sm sm:gap-6 sm:p-5">
+      <div className="shrink-0">
+        <AvatarDisplay appearance={ctx.avatarAppearance || undefined} size="md" />
+      </div>
+      <div className="min-w-[200px] flex-1 space-y-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary" data-testid="text-hero-level">
+            Level {ctx.currentLevel} · {ctx.levelTitle}
+          </p>
+          <h2 className="text-2xl font-bold font-display leading-tight" data-testid="text-hero-name">
+            {ctx.avatarName || ctx.user?.firstName || "Hero"}
+          </h2>
+        </div>
+        <XPProgressBar current={ctx.currentLevelXP} max={1000} label="Level Progress" />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+          <span className="flex items-center gap-1.5 text-sm" data-testid="stat-hero-gold">
+            <Coins className="h-4 w-4 text-chart-4" />
+            <span className="font-mono font-bold">{ctx.user?.gold || 0}</span>
+            <span className="text-xs text-muted-foreground">Gold</span>
+          </span>
+          <span className="flex items-center gap-1.5 text-sm" data-testid="stat-hero-streak">
+            <Flame className="h-4 w-4 text-chart-1" />
+            <span className="font-mono font-bold">{ctx.currentStreak}</span>
+            <span className="text-xs text-muted-foreground">Day Streak</span>
+          </span>
+          <span className="flex items-center gap-1.5 text-sm" data-testid="stat-hero-xp">
+            <Trophy className="h-4 w-4 text-primary" />
+            <span className="font-mono font-bold">{ctx.totalXP.toLocaleString()}</span>
+            <span className="text-xs text-muted-foreground">Total XP</span>
+          </span>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export function WidgetBody({ id, ctx }: { id: string; ctx: WidgetCtx }) {
   switch (id) {
-    case "avatar":
-      return (
-        <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-          <AvatarDisplay appearance={ctx.avatarAppearance || undefined} size="lg" />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              Level {ctx.currentLevel} · {ctx.levelTitle}
-            </p>
-            <h3 className="text-lg font-bold font-display">{ctx.avatarName || ctx.user?.firstName || "Hero"}</h3>
-          </div>
-          <div className="w-full">
-            <XPProgressBar current={ctx.currentLevelXP} max={1000} label="Level Progress" />
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1 text-sm">
-              <Coins className="h-4 w-4 text-chart-4" />
-              <span className="font-mono font-bold">{ctx.user?.gold || 0}</span>
-            </span>
-            <span className="flex items-center gap-1 text-sm">
-              <Flame className="h-4 w-4 text-chart-1" />
-              <span className="font-mono font-bold">{ctx.currentStreak}</span>
-            </span>
-          </div>
-        </div>
-      );
-
     case "quests":
       return (
         <div className="space-y-3">

@@ -20,7 +20,7 @@ import { Card } from "@/components/ui/card";
 import PlayerSpaceBackground from "@/components/playerspace/PlayerSpaceBackground";
 import RoomDecorations from "@/components/playerspace/RoomDecorations";
 import CustomizePanel from "@/components/playerspace/CustomizePanel";
-import { WidgetShell, WidgetBody, type WidgetCtx } from "@/components/playerspace/PlayerWidgets";
+import { WidgetShell, WidgetBody, AvatarHero, type WidgetCtx } from "@/components/playerspace/PlayerWidgets";
 import CelebrationOverlay from "@/components/CelebrationOverlay";
 import { THEMES_BY_ID, WIDGETS_BY_ID } from "@shared/playerSpaceCatalog";
 import type { PlayerSpaceState } from "@/hooks/usePlayerSpace";
@@ -208,7 +208,7 @@ export default function PlayerSpace() {
     onSaveMood: saveMood, onSaveReflection: saveReflection, onTimerComplete: handleTimerComplete,
   };
 
-  const layout = space.layouts[space.activeLayout] || [];
+  const layout = (space.layouts[space.activeLayout] || []).filter((w) => w.i !== "avatar");
 
   return (
     <div className="min-h-screen bg-background" style={buildThemeVars(space)}>
@@ -238,12 +238,9 @@ export default function PlayerSpace() {
 
         {/* Space toolbar */}
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-6">
-          <div>
-            <h1 className="text-lg font-bold font-display text-white drop-shadow" data-testid="text-space-title">
-              {ctx.avatarName || user?.firstName || "Hero"}'s Space
-            </h1>
-            <p className="text-xs text-white/70">Level {currentLevel} · {getLevelTitle(currentLevel)}{!isAuthenticated && " · Guest"}</p>
-          </div>
+          <h1 className="text-lg font-bold font-display text-white drop-shadow" data-testid="text-space-title">
+            {ctx.avatarName || user?.firstName || "Hero"}'s Space{!isAuthenticated && " · Guest"}
+          </h1>
           <div className="flex flex-wrap items-center gap-2">
             {isAuthenticated && user?.id && (
               <Link href={`/space/${user.id}`}>
@@ -265,6 +262,11 @@ export default function PlayerSpace() {
               <Settings2 className="h-3.5 w-3.5" /> Customize
             </Button>
           </div>
+        </div>
+
+        {/* Avatar hero banner */}
+        <div className="relative z-10 px-2 pb-2 md:px-4">
+          <AvatarHero ctx={ctx} />
         </div>
 
         {/* Widget HUD */}
