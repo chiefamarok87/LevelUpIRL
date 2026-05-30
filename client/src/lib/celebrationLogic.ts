@@ -16,6 +16,23 @@
 
 export type CelebrationVariant = "quest" | "all" | "levelup";
 
+// Relative importance of each celebration. A completion is reported by two
+// independent queries (today's completions and the user/level), which can land
+// in SEPARATE renders. evaluateMilestone runs per render and advances its
+// baseline each time, so when the level query resolves before the completions
+// query a "levelup" can be emitted first and then a trailing "all"/"quest"
+// would clobber it. Callers use this ranking to only ever UPGRADE the currently
+// shown celebration, never downgrade it, while one is still on screen.
+const CELEBRATION_RANK: Record<CelebrationVariant, number> = {
+  quest: 1,
+  all: 2,
+  levelup: 3,
+};
+
+export function celebrationPriority(variant: CelebrationVariant): number {
+  return CELEBRATION_RANK[variant];
+}
+
 export interface CelebrationEvent {
   variant: CelebrationVariant;
   message: string;

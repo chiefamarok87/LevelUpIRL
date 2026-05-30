@@ -25,6 +25,31 @@ so priority stays explicit; don't reintroduce per-page detection effects.
 Regression coverage: `server/__tests__/celebrationFlow.test.tsx` (pure-logic
 cases + SSR render of the levelup overlay testids).
 
+## Cross-render clobber (the priority guard exists for a reason)
+A single completion is reported by **two independent React Query refetches**
+(`/api/completions` and `/api/auth/user`) that can settle in **separate
+renders**. The evaluator advances its baseline every render, so the two queries
+arriving in two renders produce two celebration events one after the other:
+e.g. level query first → `levelup`, then the trailing completion-count bump →
+`all`. The naive "always `setCelebration(next)`" then **overwrites the level-up
+with the lower "all quests cleared"**, and the outcome flips with query order
+(nondeterministic / flaky). The pure `evaluateMilestone` tests never caught this
+because each call takes ONE combined snapshot and never sees the two-render
+interleaving.
+
+**Fix:** the shared slot (`client/src/hooks/useCelebrationSlot.ts`, used by both
+Home and PlayerSpace) keeps an `activePriorityRef` and only ever **upgrades**
+the on-screen celebration (`celebrationPriority`: quest 1 < all 2 < levelup 3),
+never downgrades, resetting to 0 on dismiss. So a trailing lower-priority event
+can't replace a higher one already showing; a trailing higher one still wins.
+
+**How to apply:** put any celebration whose inputs come from more than one query
+through `useCelebrationSlot` (don't hand-roll a `setCelebration` effect per
+page). Lifecycle regression coverage lives in
+`server/__tests__/celebrationClobberFlow.test.tsx` — a jsdom + react-dom/client
++ act test that drives the renders one prop-change at a time (the only way to
+reproduce the interleaving). Pure single-snapshot tests cannot.
+
 ## Initial-load false positives
 Level/quest detection compares against a previous-value ref. On first load the
 value defaults low then jumps to the real value, which would look like a

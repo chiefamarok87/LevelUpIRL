@@ -14,6 +14,8 @@
 import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
 
 // The client components (CelebrationOverlay, ReducedMotionProvider) are authored
 // for the automatic JSX runtime and have no `import React`. When transpiled by
@@ -63,15 +65,19 @@ function renderOverlay(props: {
 }): string {
   return renderToStaticMarkup(
     createElement(
-      ReducedMotionProvider,
-      null,
-      createElement(CelebrationOverlay, {
-        variant: props.variant,
-        message: props.message,
-        level: props.level,
-        avatarAppearance: null,
-        onDone: () => {},
-      }),
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(
+        ReducedMotionProvider,
+        null,
+        createElement(CelebrationOverlay, {
+          variant: props.variant,
+          message: props.message,
+          level: props.level,
+          avatarAppearance: null,
+          onDone: () => {},
+        }),
+      ),
     ),
   );
 }

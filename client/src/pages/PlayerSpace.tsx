@@ -26,7 +26,7 @@ import { THEMES_BY_ID, WIDGETS_BY_ID } from "@shared/playerSpaceCatalog";
 import type { PlayerSpaceState } from "@/hooks/usePlayerSpace";
 import type { WidgetLayoutItem, DecorationItem } from "@shared/schema";
 import { resolveAppearance, type AvatarAppearance } from "@shared/avatarCatalog";
-import { evaluateMilestone, initialBaseline, type MilestoneBaseline } from "@/lib/celebrationLogic";
+import { useCelebrationSlot } from "@/hooks/useCelebrationSlot";
 
 const Grid: any = WidthProvider(RGL as any);
 type Layout = { i: string; x: number; y: number; w: number; h: number; minW?: number; minH?: number };
@@ -88,17 +88,16 @@ export default function PlayerSpace() {
   // it records a baseline on the first loaded pass (so the default → real-value
   // jump on load never fires), celebrates genuine increases afterwards, and lets
   // a level-up win over a simultaneous quest completion.
-  const [bigCelebration, setBigCelebration] = useState<{
-    id: number;
-    variant: "quest" | "all" | "levelup";
-    message: string;
-    subMessage?: string;
-    level?: number;
-  } | null>(null);
-  const milestoneRef = useRef<MilestoneBaseline>(
-    initialBaseline(user?.currentLevel || 1, 0, identityKey),
-  );
-  const bigCelebId = useRef(0);
+  const psLevel = user?.currentLevel || 1;
+  const { celebration: bigCelebration, dismiss: dismissBigCelebration } = useCelebrationSlot({
+    loaded: isLoaded && completionsLoaded,
+    identity: identityKey,
+    level: psLevel,
+    completedCount: completions.length,
+    totalHabits: habits.length,
+    streak: user?.currentStreak || 0,
+    levelTitle: getLevelTitle(psLevel),
+  });
 
   const { data: authAvatar } = useQuery<any>({ queryKey: ["/api/avatar/config"], enabled: isAuthenticated });
   const guestAvatar = !isAuthenticated ? guestStorage.getGuestAvatarConfig() : null;
@@ -120,34 +119,6 @@ export default function PlayerSpace() {
   });
 
   useEffect(() => { checkStreak(); }, []);
-
-  // Quest-completion + level-up celebration. A single evaluator handles both so
-  // the level-up reliably wins when a completion also crosses a level.
-  useEffect(() => {
-    const lvl = user?.currentLevel || 1;
-    const { baseline, celebration: next } = evaluateMilestone(milestoneRef.current, {
-      loaded: isLoaded && completionsLoaded,
-      identity: identityKey,
-      level: lvl,
-      completedCount: completions.length,
-      totalHabits: habits.length,
-      streak: user?.currentStreak || 0,
-      levelTitle: getLevelTitle(lvl),
-    });
-    milestoneRef.current = baseline;
-    if (next) {
-      bigCelebId.current += 1;
-      setBigCelebration({ id: bigCelebId.current, ...next });
-    }
-  }, [
-    user?.currentLevel,
-    completions.length,
-    habits.length,
-    user?.currentStreak,
-    isLoaded,
-    completionsLoaded,
-    identityKey,
-  ]);
 
   const currentStreak = user?.currentStreak || 0;
   const currentLevel = user?.currentLevel || 1;
@@ -256,7 +227,7 @@ export default function PlayerSpace() {
           subMessage={bigCelebration.subMessage}
           level={bigCelebration.level}
           avatarAppearance={avatarAppearance}
-          onDone={() => setBigCelebration(null)}
+          onDone={dismissBigCelebration}
         />
       )}
 
