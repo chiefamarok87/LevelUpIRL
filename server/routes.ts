@@ -492,6 +492,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       if (!isFriend) return res.status(403).json({ message: "You can only emote at friends" });
 
+      // Throttle repeated identical reactions so a friend can't be flooded.
+      if (await storage.isEmoteOnCooldown(senderId, recipientId, emote)) {
+        return res.status(429).json({ message: "Slow down — you just sent that emote" });
+      }
+
       res.json(await storage.sendEmote(senderId, recipientId, emote));
     } catch (e: any) { res.status(400).json({ message: e.message || "Failed" }); }
   });

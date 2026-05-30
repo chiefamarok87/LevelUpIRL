@@ -18,6 +18,10 @@ export type RecentEmote = AvatarEmote & { senderName: string };
 // Only emotes from the last 30s are surfaced as live reactions in the play space.
 export const EMOTE_WINDOW_MS = 30_000;
 
+// A sender can only repeat the same emote at the same recipient once per this
+// window, to keep a single friend from being flooded with identical reactions.
+export const EMOTE_COOLDOWN_MS = 3_000;
+
 // ── Shop items seed data (derived from the shared catalog) ─────────────────────
 export const SHOP_ITEMS: ShopItem[] = COSMETICS;
 
@@ -68,6 +72,7 @@ export interface IStorage {
   getGroupMessages(groupId: string): Promise<(Message & { senderName: string })[]>;
   sendGroupMessage(senderId: string, groupId: string, content: string): Promise<Message>;
   sendEmote(senderId: string, recipientId: string, emote: string): Promise<AvatarEmote>;
+  isEmoteOnCooldown(senderId: string, recipientId: string, emote: string): Promise<boolean>;
   getRecentEmotes(userId: string): Promise<RecentEmote[]>;
   getMissedEmotes(userId: string): Promise<RecentEmote[]>;
   markEmotesSeen(userId: string): Promise<void>;
@@ -304,6 +309,19 @@ export class DatabaseStorage implements IStorage {
   async sendEmote(senderId: string, recipientId: string, emote: string): Promise<AvatarEmote> {
     const [e] = await db.insert(avatarEmotes).values({ senderId, recipientId, emote }).returning();
     return e;
+  }
+
+  async isEmoteOnCooldown(senderId: string, recipientId: string, emote: string): Promise<boolean> {
+    const since = new Date(Date.now() - EMOTE_COOLDOWN_MS);
+    const [recent] = await db.select({ id: avatarEmotes.id }).from(avatarEmotes).where(
+      and(
+        eq(avatarEmotes.senderId, senderId),
+        eq(avatarEmotes.recipientId, recipientId),
+        eq(avatarEmotes.emote, emote),
+        gte(avatarEmotes.createdAt, since),
+      ),
+    ).limit(1);
+    return !!recent;
   }
 
   async getRecentEmotes(userId: string): Promise<RecentEmote[]> {

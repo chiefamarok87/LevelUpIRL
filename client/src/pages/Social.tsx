@@ -375,7 +375,15 @@ export default function Social() {
       return res.json();
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/avatar/emotes'] }); },
-    onError: (e: any) => toast({ title: e?.message || "Could not send emote", variant: "destructive" }),
+    onError: (e: any) => {
+      // apiRequest throws `"<status>: <body>"`; surface a clean message, falling
+      // back to a friendly default if the body isn't the expected JSON.
+      let title = "Could not send emote";
+      const raw = (e?.message ?? "").replace(/^\d+:\s*/, "");
+      try { title = JSON.parse(raw).message || title; }
+      catch { if (raw) title = raw; }
+      toast({ title, variant: "destructive" });
+    },
   });
 
   const markEmotesSeenMutation = useMutation({
