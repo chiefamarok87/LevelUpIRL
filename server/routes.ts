@@ -4,6 +4,7 @@ import { createServer, type Server } from "http";
 import { storage, SHOP_ITEMS } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertHabitSchema, insertDailyCompletionSchema, insertMoodSchema, insertReflectionSchema, insertGroupSchema } from "@shared/schema";
+import { COSMETICS_BY_ID, isItemUnlocked, isItemPurchasable, EQUIP_SLOTS } from "@shared/avatarCatalog";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -286,13 +287,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/avatar/config', isAuthenticated, async (req: any, res) => {
     try {
       const cfg = await storage.getAvatarConfig(req.user.claims.sub);
-      res.json(cfg || { userId: req.user.claims.sub, skinTone: 'medium', hairStyle: 'short', hairColor: 'brown', eyeColor: 'brown', avatarName: 'Hero', equippedHelmet: null, equippedArmor: null, equippedWeapon: null, equippedCape: null, equippedAccessory: null });
+      res.json(cfg || {
+        userId: req.user.claims.sub, avatarName: 'Hero',
+        bodyType: 'average', height: 'medium', skinTone: 'tone-08',
+        hairStyle: 'short', hairColor: 'brown', eyeColor: 'brown',
+        eyeStyle: 'round', eyebrowStyle: 'natural', noseStyle: 'soft', mouthStyle: 'smile', facialHair: 'none',
+        equippedTop: null, equippedBottom: null, equippedFootwear: null, equippedHeadwear: null,
+        equippedAccessory: null, equippedMask: null, equippedBack: null, equippedEffect: null, equippedEmote: null,
+      });
     } catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
   app.put('/api/avatar/config', isAuthenticated, async (req: any, res) => {
     try {
-      res.json(await storage.upsertAvatarConfig(req.user.claims.sub, req.body));
+      const userId = req.user.claims.sub;
+      const [user, owned] = await Promise.all([
+        storage.getUser(userId),
+        storage.getUserItems(userId),
+      ]);
+      const ownedIds = owned.map(i => i.itemId);
+      const userLevel = user?.currentLevel ?? 1;
+      for (const slot of EQUIP_SLOTS) {
+        const id = (req.body as any)[slot];
+        if (id == null) continue;
+        const item = COSMETICS_BY_ID[id];
+        if (!item) return res.status(400).json({ message: `Unknown item: ${id}` });
+        if (!isItemUnlocked(item, ownedIds, userLevel)) {
+          return res.status(403).json({ message: `${item.name} is not unlocked` });
+        }
+      }
+      res.json(await storage.upsertAvatarConfig(userId, req.body));
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
@@ -308,8 +332,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/avatar/shop/:itemId/buy', isAuthenticated, async (req: any, res) => {
     try {
-      const item = SHOP_ITEMS.find(i => i.id === req.params.itemId);
+      const item = COSMETICS_BY_ID[req.params.itemId];
       if (!item) return res.status(404).json({ message: "Item not found" });
+      if (!isItemPurchasable(item)) return res.status(400).json({ message: "This item is not for sale" });
       const owned = await storage.getUserItems(req.user.claims.sub);
       if (owned.some(i => i.itemId === item.id)) return res.status(400).json({ message: "Already owned" });
       const ui = await storage.purchaseItem(req.user.claims.sub, item.id);

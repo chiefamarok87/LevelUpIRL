@@ -463,9 +463,34 @@
   75%     { transform: scale(1.05) translateY(-6px); filter: brightness(1.15); }
 }
 
+@keyframes emote-pushup-anim {
+  0%,100% { transform: translateY(0) scaleY(1); }
+  50%     { transform: translateY(6px) scaleY(0.94); }
+}
+@keyframes emote-meditate-anim {
+  0%,100% { transform: translateY(0); filter: brightness(1); }
+  50%     { transform: translateY(-3px); filter: brightness(1.08); }
+}
+@keyframes emote-highfive-anim {
+  0%,100% { transform: rotate(0deg) translateY(0); }
+  30%     { transform: rotate(-8deg) translateY(-5px); }
+  55%     { transform: rotate(6deg)  translateY(-7px); }
+  80%     { transform: rotate(-3deg) translateY(-2px); }
+}
+@keyframes emote-victory-anim {
+  0%,100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+  25%     { transform: scale(1.08) rotate(-3deg); filter: brightness(1.18); }
+  50%     { transform: scale(1.14) translateY(-8px) rotate(3deg); filter: brightness(1.3); }
+  75%     { transform: scale(1.08) rotate(-2deg); filter: brightness(1.18); }
+}
+
 .emote-wave      { animation: emote-wave-anim      1.2s ease-in-out infinite; }
 .emote-dance     { animation: emote-dance-anim      0.8s ease-in-out infinite; }
 .emote-celebrate { animation: emote-celebrate-anim  0.7s ease-in-out infinite; }
 .emote-flex      { animation: emote-flex-anim        1.4s ease-in-out infinite; }
 .emote-bow       { animation: emote-bow-anim         1.8s ease-in-out infinite; }
 .emote-powup     { animation: emote-powup-anim       1.0s ease-in-out infinite; }
+.emote-pushup    { animation: emote-pushup-anim      1.0s ease-in-out infinite; }
+.emote-meditate  { animation: emote-meditate-anim    3.0s ease-in-out infinite; }
+.emote-highfive  { animation: emote-highfive-anim    1.4s ease-in-out infinite; }
+.emote-victory   { animation: emote-victory-anim     1.1s ease-in-out infinite; }

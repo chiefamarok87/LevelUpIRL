@@ -25,7 +25,8 @@ import LifeScheduler from "@/components/LifeScheduler";
 import SupportSection from "@/components/SupportSection";
 import DailyRecap from "@/components/DailyRecap";
 import AICoach from "@/components/AICoach";
-import AvatarDisplay, { type AvatarAppearance } from "@/components/AvatarDisplay";
+import AvatarDisplay from "@/components/AvatarDisplay";
+import { resolveAppearance, type AvatarAppearance } from "@shared/avatarCatalog";
 import RecoveryBanner from "@/components/RecoveryBanner";
 import AnalyticsHeatmap from "@/components/AnalyticsHeatmap";
 import { Button } from "@/components/ui/button";
@@ -62,19 +63,6 @@ const LEVEL_TITLES_HOME = [
 function getLevelTitleHome(level: number) {
   return LEVEL_TITLES_HOME.find(t => level >= t.min && level <= t.max)?.title || "IRL Champion";
 }
-function getFaceTypeHome(id: string | null): "glasses" | "shades" | "earrings" | "goggles" | null {
-  if (!id) return null;
-  if (id.startsWith("fa-glasses")) return "glasses";
-  if (id.startsWith("fa-shades"))  return "shades";
-  if (id.startsWith("fa-ear"))     return "earrings";
-  if (id.startsWith("fa-goggles")) return "goggles";
-  return null;
-}
-function getEmoteTypeHome(id: string | null): string | null {
-  if (!id) return null;
-  if (id.startsWith("e-")) return id.slice(2);
-  return null;
-}
 const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
 const dailyQuote = DAILY_QUOTES[dayOfYear % DAILY_QUOTES.length];
 
@@ -107,32 +95,10 @@ export default function Home() {
     queryKey: ['/api/avatar/config'],
     enabled: isAuthenticated,
   });
-  const { data: shopItems = [] } = useQuery<any[]>({
-    queryKey: ['/api/avatar/shop'],
-    enabled: isAuthenticated,
-  });
   const guestAvatar = !isAuthenticated ? guestStorage.getGuestAvatarConfig() : null;
   const rawAvatar = isAuthenticated ? authAvatar : guestAvatar;
 
-  const avatarAppearance: AvatarAppearance | null = rawAvatar ? (() => {
-    const findItem = (id: string | null) => shopItems.find((i: any) => i.id === id);
-    return {
-      skinTone: rawAvatar.skinTone,
-      hairStyle: rawAvatar.hairStyle,
-      hairColor: rawAvatar.hairColor,
-      eyeColor:  rawAvatar.eyeColor,
-      helmetColor:    findItem(rawAvatar.equippedHelmet)?.color    ?? null,
-      armorColor:     findItem(rawAvatar.equippedArmor)?.color     ?? null,
-      weaponColor:    findItem(rawAvatar.equippedWeapon)?.color    ?? null,
-      capeColor:      findItem(rawAvatar.equippedCape)?.color      ?? null,
-      accessoryColor: findItem(rawAvatar.equippedAccessory)?.color ?? null,
-      shirtColor:     findItem((rawAvatar as any).equippedShirt)?.color  ?? null,
-      pantsColor:     findItem((rawAvatar as any).equippedPants)?.color  ?? null,
-      faceType:       getFaceTypeHome((rawAvatar as any).equippedFace    ?? null),
-      faceColor:      findItem((rawAvatar as any).equippedFace)?.color   ?? null,
-      emote:          getEmoteTypeHome((rawAvatar as any).equippedEmote  ?? null),
-    };
-  })() : null;
+  const avatarAppearance: AvatarAppearance | null = rawAvatar ? resolveAppearance(rawAvatar) : null;
   const guestHistory = !isAuthenticated ? guestStorage.getGuestCompletionHistory(28) : [];
   const completionHistory = isAuthenticated ? authHistory : guestHistory;
 
@@ -217,7 +183,7 @@ export default function Home() {
           <div className="flex items-center gap-5 flex-wrap">
             <Link href="/avatar">
               <div className="shrink-0 cursor-pointer hover-elevate rounded-xl p-1 -m-1" data-testid="link-avatar-hero">
-                <AvatarDisplay appearance={avatarAppearance || { skinTone: "medium", hairStyle: "short", hairColor: "black", eyeColor: "brown" }} size="lg" />
+                <AvatarDisplay appearance={avatarAppearance || undefined} size="lg" />
               </div>
             </Link>
             <div className="flex-1 min-w-[180px]">
@@ -235,7 +201,7 @@ export default function Home() {
                 <div className="flex items-center gap-1.5">
                   <Coins className="w-4 h-4 text-yellow-400" />
                   <span className="font-mono font-bold text-yellow-400 text-sm" data-testid="text-gold-hero">{user?.gold || 0}</span>
-                  <span className="text-xs text-muted-foreground">gold</span>
+                  <span className="text-xs text-muted-foreground">Level Coins</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-orange-400" />

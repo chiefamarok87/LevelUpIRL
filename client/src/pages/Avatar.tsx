@@ -1,7 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { ChevronLeft, Coins, ShoppingBag, Palette, Package, Pencil, Check } from "lucide-react";
+import {
+  ChevronLeft, Coins, ShoppingBag, Palette, Package, Pencil, Check,
+  Shuffle, FlipHorizontal2, ZoomIn, ZoomOut, Save, Search, Lock,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -11,203 +14,179 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as guestStorage from "@/lib/guestStorage";
-import AvatarDisplay, { type AvatarAppearance } from "@/components/AvatarDisplay";
+import AvatarDisplay from "@/components/AvatarDisplay";
 import Header from "@/components/Header";
+import {
+  COSMETICS, resolveAppearance,
+  SKIN_TONES, HAIR_COLORS, EYE_COLORS, HAIR_STYLES, EYE_STYLES,
+  EYEBROW_STYLES, NOSE_STYLES, MOUTH_STYLES, FACIAL_HAIR, BODY_TYPES, HEIGHTS,
+  RARITY_META, RARITY_ORDER,
+  type CosmeticItem, type CosmeticLayer, type Rarity, type NamedOption,
+} from "@shared/avatarCatalog";
 
 // ── Types ─────────────────────────────────────────────────────────────
-interface ShopItem {
-  id: string; name: string; description: string; category: string;
-  goldCost: number; rarity: string; color: string;
-}
 interface AvatarConfig {
-  skinTone: string; hairStyle: string; hairColor: string; eyeColor: string;
   avatarName: string;
-  equippedHelmet:    string | null;
-  equippedArmor:     string | null;
-  equippedWeapon:    string | null;
-  equippedCape:      string | null;
-  equippedAccessory: string | null;
-  equippedShirt:     string | null;
-  equippedPants:     string | null;
-  equippedFace:      string | null;
-  equippedEmote:     string | null;
+  bodyType: string; height: string; skinTone: string;
+  hairStyle: string; hairColor: string; eyeColor: string;
+  eyeStyle: string; eyebrowStyle: string; noseStyle: string; mouthStyle: string; facialHair: string;
+  equippedTop: string | null; equippedBottom: string | null; equippedFootwear: string | null;
+  equippedHeadwear: string | null; equippedAccessory: string | null; equippedMask: string | null;
+  equippedBack: string | null; equippedEffect: string | null; equippedEmote: string | null;
 }
 
-// ── Constants ─────────────────────────────────────────────────────────
-const SKIN_TONES = [
-  { id: "light",  label: "Light",  hex: "#FDBF8B" },
-  { id: "tan",    label: "Tan",    hex: "#DEB887" },
-  { id: "medium", label: "Medium", hex: "#C68642" },
-  { id: "brown",  label: "Brown",  hex: "#8D5524" },
-  { id: "dark",   label: "Dark",   hex: "#4B2C0B" },
-];
-
-const HAIR_STYLES = [
-  { id: "short",  label: "Short"   },
-  { id: "medium", label: "Medium"  },
-  { id: "long",   label: "Long"    },
-  { id: "buzz",   label: "Buzz Cut"},
-  { id: "mohawk", label: "Mohawk"  },
-  { id: "bun",    label: "Bun"     },
-];
-
-const HAIR_COLORS = [
-  { id: "black",  hex: "#1A1A2E" },
-  { id: "brown",  hex: "#6B3A2A" },
-  { id: "blonde", hex: "#E8D44D" },
-  { id: "red",    hex: "#C0392B" },
-  { id: "blue",   hex: "#2980B9" },
-  { id: "green",  hex: "#27AE60" },
-  { id: "white",  hex: "#ECF0F1" },
-  { id: "purple", hex: "#8E44AD" },
-];
-
-const EYE_COLORS = [
-  { id: "brown", hex: "#6B3A2A" },
-  { id: "blue",  hex: "#2980B9" },
-  { id: "green", hex: "#27AE60" },
-  { id: "hazel", hex: "#8B6914" },
-  { id: "amber", hex: "#D4AC0D" },
-  { id: "gray",  hex: "#7F8C8D" },
-];
-
-const RARITY_STYLE: Record<string, { label: string; className: string }> = {
-  common:    { label: "Common",    className: "border-muted text-muted-foreground bg-muted/20" },
-  rare:      { label: "Rare",      className: "border-blue-500/40 text-blue-400 bg-blue-500/10" },
-  epic:      { label: "Epic",      className: "border-purple-500/40 text-purple-400 bg-purple-500/10" },
-  legendary: { label: "Legendary", className: "border-yellow-500/40 text-yellow-400 bg-yellow-500/10" },
+const SLOT_OF: Record<CosmeticLayer, keyof AvatarConfig> = {
+  top: "equippedTop", bottom: "equippedBottom", footwear: "equippedFootwear",
+  headwear: "equippedHeadwear", accessory: "equippedAccessory", mask: "equippedMask",
+  back: "equippedBack", effect: "equippedEffect", emote: "equippedEmote",
 };
 
-const CATEGORY_SLOT: Record<string, keyof AvatarConfig> = {
-  helmet:    "equippedHelmet",
-  armor:     "equippedArmor",
-  weapon:    "equippedWeapon",
-  cape:      "equippedCape",
-  accessory: "equippedAccessory",
-  shirt:     "equippedShirt",
-  pants:     "equippedPants",
-  face:      "equippedFace",
-  emote:     "equippedEmote",
-};
+const LAYER_TABS: { id: CosmeticLayer | "all"; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "top", label: "Tops" },
+  { id: "bottom", label: "Bottoms" },
+  { id: "footwear", label: "Footwear" },
+  { id: "headwear", label: "Headwear" },
+  { id: "accessory", label: "Accessories" },
+  { id: "mask", label: "Masks" },
+  { id: "back", label: "Back" },
+  { id: "effect", label: "Effects" },
+  { id: "emote", label: "Emotes" },
+];
 
-const CATEGORIES = ["all", "helmet", "armor", "weapon", "cape", "accessory", "shirt", "pants", "face", "emote"];
+const SKIN_SWATCHES = SKIN_TONES.filter(t => t.id.startsWith("tone-"));
 
-function getFaceType(itemId: string | null): "glasses" | "shades" | "earrings" | "goggles" | null {
-  if (!itemId) return null;
-  if (itemId.startsWith("fa-glasses")) return "glasses";
-  if (itemId.startsWith("fa-shades"))  return "shades";
-  if (itemId.startsWith("fa-ear"))     return "earrings";
-  if (itemId.startsWith("fa-goggles")) return "goggles";
-  return null;
+// ── Small UI helpers ──────────────────────────────────────────────────
+function RarityBadge({ rarity }: { rarity: Rarity }) {
+  const m = RARITY_META[rarity];
+  return (
+    <Badge
+      variant="outline"
+      className="text-xs no-default-active-elevate"
+      style={{ color: m.hex, borderColor: `${m.hex}66`, backgroundColor: `${m.hex}1a` }}
+    >
+      {m.label}
+    </Badge>
+  );
 }
 
-function getEmoteType(itemId: string | null): string | null {
-  if (!itemId) return null;
-  if (itemId.startsWith("e-")) return itemId.slice(2);
-  return null;
+function ColorSwatch({ hex, selected, onClick, title, size = 9, testId }: {
+  hex: string; selected: boolean; onClick: () => void; title: string; size?: number; testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      data-testid={testId}
+      className={`rounded-full border-2 transition-transform hover:scale-110 ${
+        selected ? "border-primary scale-110 ring-2 ring-primary/30" : "border-border"
+      }`}
+      style={{ backgroundColor: hex, width: size * 4, height: size * 4 }}
+    />
+  );
 }
 
-function resolveAppearance(config: AvatarConfig, shopItems: ShopItem[]): AvatarAppearance {
-  const find = (id: string | null) => shopItems.find(i => i.id === id);
-  return {
-    skinTone: config.skinTone as AvatarAppearance["skinTone"],
-    hairStyle: config.hairStyle as AvatarAppearance["hairStyle"],
-    hairColor: config.hairColor as AvatarAppearance["hairColor"],
-    eyeColor:  config.eyeColor  as AvatarAppearance["eyeColor"],
-    helmetColor:    find(config.equippedHelmet)?.color    ?? null,
-    armorColor:     find(config.equippedArmor)?.color     ?? null,
-    weaponColor:    find(config.equippedWeapon)?.color    ?? null,
-    capeColor:      find(config.equippedCape)?.color      ?? null,
-    accessoryColor: find(config.equippedAccessory)?.color ?? null,
-    shirtColor:     find(config.equippedShirt)?.color     ?? null,
-    pantsColor:     find(config.equippedPants)?.color     ?? null,
-    faceType:       getFaceType(config.equippedFace),
-    faceColor:      find(config.equippedFace)?.color      ?? null,
-    emote:          getEmoteType(config.equippedEmote),
-  };
+function OptionGrid({ options, value, onSelect, prefix }: {
+  options: NamedOption[]; value: string; onSelect: (id: string) => void; prefix: string;
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {options.map(o => (
+        <button
+          key={o.id}
+          type="button"
+          onClick={() => onSelect(o.id)}
+          data-testid={`button-${prefix}-${o.id}`}
+          className={`py-2 px-3 rounded-md border text-sm font-medium ${
+            value === o.id ? "border-primary bg-primary/15 text-primary" : "border-border hover-elevate"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h3 className="text-sm font-semibold mb-3">{title}</h3>
+      {children}
+    </div>
+  );
 }
 
 // ── Guest Avatar Page ─────────────────────────────────────────────────
 function GuestAvatarPage() {
   const { toast } = useToast();
   const [config, setConfig] = useState<AvatarConfig>(() => guestStorage.getGuestAvatarConfig() as AvatarConfig);
-  const [gold, setGold] = useState(() => guestStorage.getGuestUser().gold || 0);
+  const [user, setUser] = useState(() => guestStorage.getGuestUser());
   const [ownedIds, setOwnedIds] = useState<string[]>(() => guestStorage.getGuestOwnedItems());
-  const [shopFilter, setShopFilter] = useState("all");
-  const [editingName, setEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState(config.avatarName);
 
-  const { data: shopItems = [] } = useQuery<ShopItem[]>({ queryKey: ['/api/avatar/shop'], enabled: false,
-    initialData: [] });
-  // For guests, use hardcoded shop items fetched from a public endpoint
-  const { data: shopData = [] } = useQuery<ShopItem[]>({ queryKey: ['/api/avatar/shop'] });
-
-  const appearance = resolveAppearance(config, shopData);
-
-  const updateConfig = (updates: Partial<AvatarConfig>) => {
-    const next = { ...config, ...updates };
-    setConfig(next);
-    guestStorage.saveGuestAvatarConfig(next);
+  const persist = (updates: Partial<AvatarConfig>) => {
+    setConfig(prev => {
+      const next = { ...prev, ...updates };
+      guestStorage.saveGuestAvatarConfig(next);
+      return next;
+    });
   };
 
-  const buyItem = (item: ShopItem) => {
-    if (gold < item.goldCost) { toast({ title: "Not enough gold!", description: `You need ${item.goldCost - gold} more gold.`, variant: "destructive" }); return; }
+  const buyItem = (item: CosmeticItem) => {
+    if (user.gold < item.goldCost) {
+      toast({ title: "Not enough Level Coins!", description: `You need ${item.goldCost - user.gold} more.`, variant: "destructive" });
+      return;
+    }
     try {
-      const { user, items } = guestStorage.guestPurchaseItem(item.id, item.goldCost);
-      setGold(user.gold);
+      const { user: u, items } = guestStorage.guestPurchaseItem(item.id, item.goldCost);
+      setUser(u);
       setOwnedIds(items);
-      toast({ title: `${item.name} unlocked!`, description: "Head to Wardrobe to equip it." });
-    } catch { toast({ title: "Purchase failed", variant: "destructive" }); }
+      toast({ title: `${item.name} unlocked!`, description: "Equip it from your Wardrobe." });
+    } catch {
+      toast({ title: "Purchase failed", variant: "destructive" });
+    }
   };
 
-  const equipItem = (item: ShopItem) => {
-    const slot = CATEGORY_SLOT[item.category];
-    const alreadyEquipped = config[slot] === item.id;
-    updateConfig({ [slot]: alreadyEquipped ? null : item.id });
-    toast({ title: alreadyEquipped ? `${item.name} unequipped` : `${item.name} equipped!` });
-  };
-
-  return <AvatarPageLayout
-    config={config} appearance={appearance} gold={gold} ownedIds={ownedIds}
-    shopItems={shopData} shopFilter={shopFilter} setShopFilter={setShopFilter}
-    editingName={editingName} setEditingName={setEditingName}
-    nameInput={nameInput} setNameInput={setNameInput}
-    onSaveName={() => { updateConfig({ avatarName: nameInput }); setEditingName(false); }}
-    onUpdateAppearance={updateConfig}
-    onBuyItem={buyItem}
-    onEquipItem={equipItem}
-    isPurchasing={false}
-    isSaving={false}
-  />;
+  return (
+    <AvatarPageLayout
+      config={config} gold={user.gold} userLevel={user.currentLevel} ownedIds={ownedIds}
+      onPersist={persist} onBuyItem={buyItem} isPurchasing={false} isSaving={false}
+    />
+  );
 }
 
 // ── Authenticated Avatar Page ─────────────────────────────────────────
 function AuthAvatarPage() {
   const { toast } = useToast();
-  const [shopFilter, setShopFilter] = useState("all");
-  const [editingName, setEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState("");
-
-  const { data: config, isLoading: configLoading } = useQuery<AvatarConfig>({
-    queryKey: ['/api/avatar/config'],
-    onSuccess: (data) => { if (!nameInput) setNameInput(data.avatarName); },
-  } as any);
-
-  const { data: shopItems = [] } = useQuery<ShopItem[]>({ queryKey: ['/api/avatar/shop'] });
+  const { data: serverConfig, isLoading } = useQuery<AvatarConfig>({ queryKey: ['/api/avatar/config'] });
   const { data: userItemsData = [] } = useQuery<{ itemId: string }[]>({ queryKey: ['/api/avatar/items'] });
   const { data: userData } = useQuery<any>({ queryKey: ['/api/auth/user'] });
 
+  const [draft, setDraft] = useState<AvatarConfig | null>(null);
+  useEffect(() => {
+    if (serverConfig && !draft) setDraft(serverConfig);
+  }, [serverConfig, draft]);
+
+  const config = draft ?? serverConfig ?? null;
   const gold = userData?.gold ?? 0;
-  const ownedIds = userItemsData.map((i: any) => i.itemId);
+  const userLevel = userData?.currentLevel ?? 1;
+  const ownedIds = userItemsData.map(i => i.itemId);
 
   const saveMutation = useMutation({
     mutationFn: async (updates: Partial<AvatarConfig>) => {
       const res = await apiRequest('PUT', '/api/avatar/config', updates);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (saved: AvatarConfig) => {
+      setDraft(saved);
+      queryClient.setQueryData(['/api/avatar/config'], saved);
+    },
+    onError: (e: any) => {
+      // Roll back optimistic draft to the server's truth.
+      setDraft(null);
       queryClient.invalidateQueries({ queryKey: ['/api/avatar/config'] });
-      toast({ title: "Avatar saved!" });
+      toast({ title: e?.message || "Couldn't save changes", variant: "destructive" });
     },
   });
 
@@ -216,97 +195,137 @@ function AuthAvatarPage() {
       const res = await apiRequest('POST', `/api/avatar/shop/${itemId}/buy`);
       return res.json();
     },
-    onSuccess: (data, itemId) => {
+    onSuccess: (_data, itemId) => {
       queryClient.invalidateQueries({ queryKey: ['/api/avatar/items'] });
       queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
-      const item = shopItems.find((i: ShopItem) => i.id === itemId);
-      toast({ title: `${item?.name} unlocked!`, description: "Go to Wardrobe to equip it." });
+      const item = COSMETICS.find(i => i.id === itemId);
+      toast({ title: `${item?.name} unlocked!`, description: "Equip it from your Wardrobe." });
     },
     onError: (e: any) => toast({ title: e.message || "Purchase failed", variant: "destructive" }),
   });
 
-  const equipMutation = useMutation({
-    mutationFn: async (updates: Partial<AvatarConfig>) => {
-      const res = await apiRequest('PUT', '/api/avatar/config', updates);
-      return res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/avatar/config'] }),
-  });
-
-  if (configLoading || !config) return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
-
-  const appearance = resolveAppearance(config, shopItems);
-
-  const onUpdateAppearance = (updates: Partial<AvatarConfig>) => saveMutation.mutate(updates);
-  const onBuyItem = (item: ShopItem) => purchaseMutation.mutate(item.id);
-  const onEquipItem = (item: ShopItem) => {
-    const slot = CATEGORY_SLOT[item.category];
-    const alreadyEquipped = config[slot] === item.id;
-    equipMutation.mutate({ [slot]: alreadyEquipped ? null : item.id });
-    toast({ title: alreadyEquipped ? `${item.name} unequipped` : `${item.name} equipped!` });
+  const persist = (updates: Partial<AvatarConfig>) => {
+    setDraft(prev => (prev ? { ...prev, ...updates } : prev));
+    saveMutation.mutate(updates);
   };
 
-  return <AvatarPageLayout
-    config={config} appearance={appearance} gold={gold} ownedIds={ownedIds}
-    shopItems={shopItems} shopFilter={shopFilter} setShopFilter={setShopFilter}
-    editingName={editingName} setEditingName={setEditingName}
-    nameInput={nameInput || config.avatarName} setNameInput={setNameInput}
-    onSaveName={() => { saveMutation.mutate({ avatarName: nameInput }); setEditingName(false); }}
-    onUpdateAppearance={onUpdateAppearance}
-    onBuyItem={onBuyItem}
-    onEquipItem={onEquipItem}
-    isPurchasing={purchaseMutation.isPending}
-    isSaving={saveMutation.isPending}
-  />;
+  const buyItem = (item: CosmeticItem) => {
+    if (gold < item.goldCost) {
+      toast({ title: "Not enough Level Coins!", description: `You need ${item.goldCost - gold} more.`, variant: "destructive" });
+      return;
+    }
+    purchaseMutation.mutate(item.id);
+  };
+
+  if (isLoading || !config) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <AvatarPageLayout
+      config={config} gold={gold} userLevel={userLevel} ownedIds={ownedIds}
+      onPersist={persist} onBuyItem={buyItem}
+      isPurchasing={purchaseMutation.isPending} isSaving={saveMutation.isPending}
+    />
+  );
 }
 
 // ── Shared Layout ─────────────────────────────────────────────────────
 interface LayoutProps {
   config: AvatarConfig;
-  appearance: AvatarAppearance;
   gold: number;
+  userLevel: number;
   ownedIds: string[];
-  shopItems: ShopItem[];
-  shopFilter: string;
-  setShopFilter: (v: string) => void;
-  editingName: boolean;
-  setEditingName: (v: boolean) => void;
-  nameInput: string;
-  setNameInput: (v: string) => void;
-  onSaveName: () => void;
-  onUpdateAppearance: (updates: Partial<AvatarConfig>) => void;
-  onBuyItem: (item: ShopItem) => void;
-  onEquipItem: (item: ShopItem) => void;
+  onPersist: (updates: Partial<AvatarConfig>) => void;
+  onBuyItem: (item: CosmeticItem) => void;
   isPurchasing: boolean;
   isSaving: boolean;
 }
 
 function AvatarPageLayout({
-  config, appearance, gold, ownedIds, shopItems,
-  shopFilter, setShopFilter,
-  editingName, setEditingName, nameInput, setNameInput, onSaveName,
-  onUpdateAppearance, onBuyItem, onEquipItem,
-  isPurchasing, isSaving,
+  config, gold, userLevel, ownedIds, onPersist, onBuyItem, isPurchasing, isSaving,
 }: LayoutProps) {
-  const filteredShop = shopFilter === "all"
-    ? shopItems
-    : shopItems.filter(i => i.category === shopFilter);
+  const { toast } = useToast();
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState(config.avatarName);
+  const [flip, setFlip] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [search, setSearch] = useState("");
+  const [layerFilter, setLayerFilter] = useState<CosmeticLayer | "all">("all");
+  const [rarityFilter, setRarityFilter] = useState<Rarity | "all">("all");
 
-  const ownedItems = shopItems.filter(i => ownedIds.includes(i.id));
-  const filteredOwned = shopFilter === "all" || shopFilter === "all"
-    ? ownedItems
-    : ownedItems.filter(i => i.category === shopFilter);
+  useEffect(() => { setNameInput(config.avatarName); }, [config.avatarName]);
+
+  const appearance = useMemo(() => resolveAppearance(config), [config]);
+
+  // ── Ownership helpers ──
+  const isOwned = (item: CosmeticItem) =>
+    item.unlockMethod === "free" ||
+    ownedIds.includes(item.id) ||
+    (item.unlockMethod === "level" && userLevel >= item.requiredLevel);
+  const isLocked = (item: CosmeticItem) =>
+    item.unlockMethod === "level" && userLevel < item.requiredLevel;
+  const canAfford = (item: CosmeticItem) =>
+    item.unlockMethod === "coins" && gold >= item.goldCost;
+  const isEquipped = (item: CosmeticItem) => config[SLOT_OF[item.category]] === item.id;
+
+  const equipItem = (item: CosmeticItem) => {
+    const slot = SLOT_OF[item.category];
+    const already = config[slot] === item.id;
+    onPersist({ [slot]: already ? null : item.id } as Partial<AvatarConfig>);
+    toast({ title: already ? `${item.name} unequipped` : `${item.name} equipped!` });
+  };
+
+  const saveName = () => {
+    onPersist({ avatarName: nameInput || "Hero" });
+    setEditingName(false);
+  };
+
+  const saveOutfit = () => {
+    onPersist({ ...config });
+    toast({ title: "Outfit saved!", description: "Your look is locked in." });
+  };
+
+  const randomize = () => {
+    const pick = (arr: { id: string }[]) => arr[Math.floor(Math.random() * arr.length)].id;
+    const randOwned = (cat: CosmeticLayer): string | null => {
+      const owned = COSMETICS.filter(i => i.category === cat && isOwned(i));
+      return owned.length ? owned[Math.floor(Math.random() * owned.length)].id : null;
+    };
+    onPersist({
+      bodyType: pick(BODY_TYPES), height: pick(HEIGHTS), skinTone: pick(SKIN_SWATCHES),
+      hairStyle: pick(HAIR_STYLES), hairColor: pick(HAIR_COLORS),
+      eyeColor: pick(EYE_COLORS), eyeStyle: pick(EYE_STYLES),
+      eyebrowStyle: pick(EYEBROW_STYLES), noseStyle: pick(NOSE_STYLES),
+      mouthStyle: pick(MOUTH_STYLES), facialHair: pick(FACIAL_HAIR),
+      equippedTop: randOwned("top"), equippedBottom: randOwned("bottom"), equippedFootwear: randOwned("footwear"),
+      equippedHeadwear: randOwned("headwear"), equippedAccessory: randOwned("accessory"),
+      equippedBack: randOwned("back"), equippedEffect: randOwned("effect"),
+    });
+    toast({ title: "Randomized!" });
+  };
+
+  // ── Filtering ──
+  const matchesFilters = (item: CosmeticItem) => {
+    if (layerFilter !== "all" && item.category !== layerFilter) return false;
+    if (rarityFilter !== "all" && item.rarity !== rarityFilter) return false;
+    if (search && !item.name.toLowerCase().includes(search.toLowerCase())) return false;
+    return true;
+  };
+
+  const shopList = COSMETICS.filter(matchesFilters);
+  const ownedList = COSMETICS.filter(i => isOwned(i) && matchesFilters(i));
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto px-4 md:px-6 py-8 max-w-5xl">
         {/* Back nav */}
-        <div className="flex items-center gap-3 mb-6">
+        <div className="flex items-center gap-3 mb-6 flex-wrap">
           <Link href="/">
             <Button size="icon" variant="ghost" data-testid="button-back-home">
               <ChevronLeft className="w-5 h-5" />
@@ -319,19 +338,43 @@ function AvatarPageLayout({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left: Avatar display */}
+          {/* Left: Avatar preview */}
           <div className="space-y-4">
             <Card className="p-6 flex flex-col items-center gap-4">
-              <AvatarDisplay appearance={appearance} size="xl" />
+              <div className="w-full flex items-center justify-center overflow-hidden rounded-md bg-gradient-to-b from-muted/20 to-transparent py-2" style={{ minHeight: 290 }}>
+                <div
+                  className="transition-transform"
+                  style={{ transform: `scaleX(${flip ? -1 : 1}) scale(${zoom})`, transformOrigin: "center" }}
+                  data-testid="avatar-preview"
+                >
+                  <AvatarDisplay appearance={appearance} size="xl" />
+                </div>
+              </div>
+
+              {/* Preview controls */}
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <Button size="icon" variant="outline" onClick={() => setFlip(f => !f)} data-testid="button-flip">
+                  <FlipHorizontal2 className="w-4 h-4" />
+                </Button>
+                <Button size="icon" variant="outline" onClick={() => setZoom(z => Math.max(0.7, +(z - 0.15).toFixed(2)))} data-testid="button-zoom-out">
+                  <ZoomOut className="w-4 h-4" />
+                </Button>
+                <Button size="icon" variant="outline" onClick={() => setZoom(z => Math.min(1.6, +(z + 0.15).toFixed(2)))} data-testid="button-zoom-in">
+                  <ZoomIn className="w-4 h-4" />
+                </Button>
+                <Button size="icon" variant="outline" onClick={randomize} data-testid="button-randomize">
+                  <Shuffle className="w-4 h-4" />
+                </Button>
+              </div>
 
               {/* Avatar name */}
               {editingName ? (
                 <div className="flex gap-2 w-full">
                   <Input value={nameInput} onChange={e => setNameInput(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && onSaveName()}
+                    onKeyDown={e => e.key === 'Enter' && saveName()}
                     className="text-center font-bold" maxLength={20} autoFocus
                     data-testid="input-avatar-name" />
-                  <Button size="icon" onClick={onSaveName} data-testid="button-save-name">
+                  <Button size="icon" onClick={saveName} data-testid="button-save-name">
                     <Check className="w-4 h-4" />
                   </Button>
                 </div>
@@ -346,15 +389,19 @@ function AvatarPageLayout({
                 </button>
               )}
 
-              {/* Gold balance */}
+              {/* Level Coins balance */}
               <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-yellow-500/10 border border-yellow-500/30">
                 <Coins className="w-4 h-4 text-yellow-400" />
-                <span className="font-mono font-bold text-yellow-400">{gold}</span>
-                <span className="text-xs text-muted-foreground">gold</span>
+                <span className="font-mono font-bold text-yellow-400" data-testid="text-coins-balance">{gold}</span>
+                <span className="text-xs text-muted-foreground">Level Coins</span>
               </div>
 
+              <Button className="w-full gap-2" onClick={saveOutfit} disabled={isSaving} data-testid="button-save-outfit">
+                <Save className="w-4 h-4" /> {isSaving ? "Saving..." : "Save Outfit"}
+              </Button>
+
               <p className="text-xs text-muted-foreground text-center">
-                Earn gold by completing quests, logging moods, and finishing time blocks
+                Earn Level Coins by completing quests, logging moods, and finishing time blocks
               </p>
             </Card>
 
@@ -362,18 +409,16 @@ function AvatarPageLayout({
             <Card className="p-4">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Currently Equipped</h3>
               <div className="space-y-2">
-                {(["shirt","pants","face","emote","helmet","armor","weapon","cape","accessory"]).map(cat => {
-                  const slotKey = CATEGORY_SLOT[cat] as keyof AvatarConfig;
-                  const equippedId = config[slotKey] as string | null;
-                  const item = shopItems.find(i => i.id === equippedId);
-                  if (!item && ["helmet","armor","weapon","cape","accessory"].includes(cat)) return null;
+                {(Object.keys(SLOT_OF) as CosmeticLayer[]).map(cat => {
+                  const equippedId = config[SLOT_OF[cat]];
+                  const item = COSMETICS.find(i => i.id === equippedId);
                   return (
-                    <div key={cat} className="flex items-center justify-between text-sm">
+                    <div key={cat} className="flex items-center justify-between gap-2 text-sm">
                       <span className="text-muted-foreground capitalize">{cat}</span>
                       {item ? (
-                        <span className="font-medium" style={{ color: item.color }}>{item.name}</span>
+                        <span className="font-medium" style={{ color: item.color }} data-testid={`text-equipped-${cat}`}>{item.name}</span>
                       ) : (
-                        <span className="text-muted-foreground/50 text-xs">default</span>
+                        <span className="text-muted-foreground/50 text-xs">none</span>
                       )}
                     </div>
                   );
@@ -386,303 +431,270 @@ function AvatarPageLayout({
           <div className="lg:col-span-2">
             <Tabs defaultValue="look">
               <TabsList className="w-full mb-6">
-                <TabsTrigger value="look"      className="flex-1 gap-2" data-testid="tab-look">
+                <TabsTrigger value="look" className="flex-1 gap-2" data-testid="tab-look">
                   <Palette className="w-4 h-4" /> Look
                 </TabsTrigger>
-                <TabsTrigger value="wardrobe"  className="flex-1 gap-2" data-testid="tab-wardrobe">
+                <TabsTrigger value="wardrobe" className="flex-1 gap-2" data-testid="tab-wardrobe">
                   <Package className="w-4 h-4" /> Wardrobe
                   {ownedIds.length > 0 && <Badge className="ml-1 text-xs px-1.5 py-0">{ownedIds.length}</Badge>}
                 </TabsTrigger>
-                <TabsTrigger value="shop"      className="flex-1 gap-2" data-testid="tab-shop">
+                <TabsTrigger value="shop" className="flex-1 gap-2" data-testid="tab-shop">
                   <ShoppingBag className="w-4 h-4" /> Shop
                 </TabsTrigger>
               </TabsList>
 
               {/* ── Look Tab ── */}
               <TabsContent value="look" className="space-y-6">
-                {(() => {
-                  const ownedShirts     = shopItems.filter(i => i.category === "shirt"  && ownedIds.includes(i.id));
-                  const ownedPants      = shopItems.filter(i => i.category === "pants"  && ownedIds.includes(i.id));
-                  const ownedFaceItems  = shopItems.filter(i => i.category === "face"   && ownedIds.includes(i.id));
-                  const ownedEmotes     = shopItems.filter(i => i.category === "emote"  && ownedIds.includes(i.id));
-                  return (
-                    <>
-                {/* Skin Tone */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Skin Tone</h3>
-                  <div className="flex gap-3 flex-wrap">
-                    {SKIN_TONES.map(s => (
-                      <button key={s.id} onClick={() => onUpdateAppearance({ skinTone: s.id })}
-                        className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
-                          ${config.skinTone === s.id ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
-                        style={{ backgroundColor: s.hex }} title={s.label}
-                        data-testid={`button-skin-${s.id}`} />
+                <Section title="Body Type">
+                  <OptionGrid options={BODY_TYPES} value={config.bodyType} onSelect={id => onPersist({ bodyType: id })} prefix="body" />
+                </Section>
+
+                <Section title="Height">
+                  <OptionGrid options={HEIGHTS} value={config.height} onSelect={id => onPersist({ height: id })} prefix="height" />
+                </Section>
+
+                <Section title="Skin Tone">
+                  <div className="flex gap-2 flex-wrap">
+                    {SKIN_SWATCHES.map(s => (
+                      <ColorSwatch key={s.id} hex={s.hex} title={s.label} size={9}
+                        selected={config.skinTone === s.id}
+                        onClick={() => onPersist({ skinTone: s.id })}
+                        testId={`button-skin-${s.id}`} />
                     ))}
                   </div>
-                </div>
+                </Section>
 
-                {/* Hair Style */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Hair Style</h3>
-                  <div className="grid grid-cols-3 gap-2">
-                    {HAIR_STYLES.map(h => (
-                      <button key={h.id} onClick={() => onUpdateAppearance({ hairStyle: h.id })}
-                        className={`py-2 px-3 rounded-md border text-sm font-medium transition-colors
-                          ${config.hairStyle === h.id ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
-                        data-testid={`button-hairstyle-${h.id}`}>
-                        {h.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <Section title="Hair Style">
+                  <OptionGrid options={HAIR_STYLES} value={config.hairStyle} onSelect={id => onPersist({ hairStyle: id })} prefix="hairstyle" />
+                </Section>
 
-                {/* Hair Color */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Hair Color</h3>
-                  <div className="flex gap-3 flex-wrap">
+                <Section title="Hair Color">
+                  <div className="flex gap-2 flex-wrap">
                     {HAIR_COLORS.map(c => (
-                      <button key={c.id} onClick={() => onUpdateAppearance({ hairColor: c.id })}
-                        className={`w-9 h-9 rounded-full border-2 transition-transform hover:scale-110
-                          ${config.hairColor === c.id ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
-                        style={{ backgroundColor: c.hex }}
-                        data-testid={`button-haircolor-${c.id}`} />
+                      <ColorSwatch key={c.id} hex={c.hex} title={c.label} size={9}
+                        selected={config.hairColor === c.id}
+                        onClick={() => onPersist({ hairColor: c.id })}
+                        testId={`button-haircolor-${c.id}`} />
                     ))}
                   </div>
-                </div>
+                </Section>
 
-                {/* Eye Color */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Eye Color</h3>
-                  <div className="flex gap-3 flex-wrap">
+                <Section title="Facial Hair">
+                  <OptionGrid options={FACIAL_HAIR} value={config.facialHair} onSelect={id => onPersist({ facialHair: id })} prefix="facialhair" />
+                </Section>
+
+                <Section title="Eye Color">
+                  <div className="flex gap-2 flex-wrap">
                     {EYE_COLORS.map(c => (
-                      <button key={c.id} onClick={() => onUpdateAppearance({ eyeColor: c.id })}
-                        className={`w-9 h-9 rounded-full border-2 transition-transform hover:scale-110
-                          ${config.eyeColor === c.id ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
-                        style={{ backgroundColor: c.hex }}
-                        data-testid={`button-eyecolor-${c.id}`} />
+                      <ColorSwatch key={c.id} hex={c.hex} title={c.label} size={9}
+                        selected={config.eyeColor === c.id}
+                        onClick={() => onPersist({ eyeColor: c.id })}
+                        testId={`button-eyecolor-${c.id}`} />
                     ))}
                   </div>
-                </div>
+                </Section>
 
-                {/* Shirt Color */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Shirt Color</h3>
-                  {ownedShirts.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No shirts owned yet — visit the Shop!</p>
-                  ) : (
-                    <div className="flex gap-3 flex-wrap">
-                      <button onClick={() => onUpdateAppearance({ equippedShirt: null })}
-                        className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
-                          ${!config.equippedShirt ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
-                        style={{ background: "linear-gradient(135deg,#3D4F6A 50%,#2a3a55 50%)" }}
-                        title="Default" data-testid="button-shirt-default" />
-                      {ownedShirts.map(item => (
-                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedShirt: item.id })}
-                          className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
-                            ${config.equippedShirt === item.id ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
-                          style={{ backgroundColor: item.color }} title={item.name}
-                          data-testid={`button-shirt-${item.id}`} />
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <Section title="Eye Shape">
+                  <OptionGrid options={EYE_STYLES} value={config.eyeStyle} onSelect={id => onPersist({ eyeStyle: id })} prefix="eyestyle" />
+                </Section>
 
-                {/* Pants Color */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Pants Color</h3>
-                  {ownedPants.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No pants owned yet — visit the Shop!</p>
-                  ) : (
-                    <div className="flex gap-3 flex-wrap">
-                      <button onClick={() => onUpdateAppearance({ equippedPants: null })}
-                        className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
-                          ${!config.equippedPants ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
-                        style={{ background: "linear-gradient(135deg,#1E293B 50%,#111827 50%)" }}
-                        title="Default" data-testid="button-pants-default" />
-                      {ownedPants.map(item => (
-                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedPants: item.id })}
-                          className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110
-                            ${config.equippedPants === item.id ? 'border-primary scale-110 ring-2 ring-primary/30' : 'border-border'}`}
-                          style={{ backgroundColor: item.color }} title={item.name}
-                          data-testid={`button-pants-${item.id}`} />
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <Section title="Eyebrows">
+                  <OptionGrid options={EYEBROW_STYLES} value={config.eyebrowStyle} onSelect={id => onPersist({ eyebrowStyle: id })} prefix="brow" />
+                </Section>
 
-                {/* Face Accessory */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Face Accessory</h3>
-                  {ownedFaceItems.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No face accessories yet — check the Shop!</p>
-                  ) : (
-                    <div className="flex gap-2 flex-wrap">
-                      <button onClick={() => onUpdateAppearance({ equippedFace: null })}
-                        className={`px-3 py-1.5 rounded-md border text-sm font-medium
-                          ${!config.equippedFace ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
-                        data-testid="button-face-none">None</button>
-                      {ownedFaceItems.map(item => (
-                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedFace: item.id })}
-                          className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors
-                            ${config.equippedFace === item.id ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
-                          data-testid={`button-face-${item.id}`}>
-                          <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                          {item.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <Section title="Nose">
+                  <OptionGrid options={NOSE_STYLES} value={config.noseStyle} onSelect={id => onPersist({ noseStyle: id })} prefix="nose" />
+                </Section>
 
-                {/* Active Emote */}
-                <div>
-                  <h3 className="text-sm font-semibold mb-3">Active Emote</h3>
-                  {ownedEmotes.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No emotes owned yet — buy some in the Shop!</p>
-                  ) : (
-                    <div className="flex gap-2 flex-wrap">
-                      <button onClick={() => onUpdateAppearance({ equippedEmote: null })}
-                        className={`px-3 py-1.5 rounded-md border text-sm font-medium
-                          ${!config.equippedEmote ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
-                        data-testid="button-emote-none">None</button>
-                      {ownedEmotes.map(item => (
-                        <button key={item.id} onClick={() => onUpdateAppearance({ equippedEmote: item.id })}
-                          className={`px-3 py-1.5 rounded-md border text-sm font-medium transition-colors
-                            ${config.equippedEmote === item.id ? 'border-primary bg-primary/15 text-primary' : 'border-border hover-elevate'}`}
-                          data-testid={`button-emote-${item.id}`}>
-                          {item.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                    </>
-                  );
-                })()}
+                <Section title="Mouth">
+                  <OptionGrid options={MOUTH_STYLES} value={config.mouthStyle} onSelect={id => onPersist({ mouthStyle: id })} prefix="mouth" />
+                </Section>
               </TabsContent>
 
               {/* ── Wardrobe Tab ── */}
               <TabsContent value="wardrobe" className="space-y-4">
-                {/* Category filter */}
-                <div className="flex gap-2 flex-wrap">
-                  {CATEGORIES.map(cat => (
-                    <Button key={cat} size="sm" variant={shopFilter === cat ? "default" : "outline"}
-                      onClick={() => setShopFilter(cat)} className="capitalize"
-                      data-testid={`filter-${cat}`}>
-                      {cat}
-                    </Button>
-                  ))}
-                </div>
-
-                {filteredOwned.length === 0 ? (
+                <FilterBar
+                  layerFilter={layerFilter} setLayerFilter={setLayerFilter}
+                  rarityFilter={rarityFilter} setRarityFilter={setRarityFilter}
+                  search={search} setSearch={setSearch}
+                  testPrefix="wardrobe"
+                />
+                {ownedList.length === 0 ? (
                   <div className="text-center py-10 text-muted-foreground">
                     <Package className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                    <p className="text-sm">No items yet. Visit the Shop to buy gear!</p>
+                    <p className="text-sm">No items here yet. Visit the Shop to unlock gear!</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {filteredOwned.map(item => {
-                      const rStyle = RARITY_STYLE[item.rarity] ?? RARITY_STYLE.common;
-                      const slotKey = CATEGORY_SLOT[item.category];
-                      const isEquipped = config[slotKey] === item.id;
-                      return (
-                        <Card key={item.id} className={`p-3 flex flex-col gap-2 ${isEquipped ? 'border-primary/50 bg-primary/5' : ''}`}
-                          data-testid={`wardrobe-item-${item.id}`}>
-                          <div className="w-12 h-12 rounded-lg flex items-center justify-center mx-auto"
-                            style={{ backgroundColor: `${item.color}22`, border: `2px solid ${item.color}55` }}>
-                            <div className="w-6 h-6 rounded-sm" style={{ backgroundColor: item.color }} />
-                          </div>
-                          <div className="text-center">
-                            <p className="text-xs font-semibold leading-tight">{item.name}</p>
-                            <Badge className={`text-xs mt-1 ${rStyle.className}`} variant="outline">
-                              {rStyle.label}
-                            </Badge>
-                          </div>
-                          <Button size="sm" variant={isEquipped ? "default" : "outline"} className="w-full text-xs"
-                            onClick={() => onEquipItem(item)}
-                            data-testid={`button-equip-${item.id}`}>
-                            {isEquipped ? "Unequip" : "Equip"}
-                          </Button>
-                        </Card>
-                      );
-                    })}
+                    {ownedList.map(item => (
+                      <CosmeticCard
+                        key={item.id} item={item}
+                        equipped={isEquipped(item)}
+                        onEquip={() => equipItem(item)}
+                        testId={`wardrobe-item-${item.id}`}
+                      />
+                    ))}
                   </div>
                 )}
               </TabsContent>
 
               {/* ── Shop Tab ── */}
               <TabsContent value="shop" className="space-y-4">
-                <div className="flex items-center justify-between flex-wrap gap-3">
-                  <div className="flex gap-2 flex-wrap">
-                    {CATEGORIES.map(cat => (
-                      <Button key={cat} size="sm" variant={shopFilter === cat ? "default" : "outline"}
-                        onClick={() => setShopFilter(cat)} className="capitalize"
-                        data-testid={`shop-filter-${cat}`}>
-                        {cat}
-                      </Button>
-                    ))}
+                <FilterBar
+                  layerFilter={layerFilter} setLayerFilter={setLayerFilter}
+                  rarityFilter={rarityFilter} setRarityFilter={setRarityFilter}
+                  search={search} setSearch={setSearch}
+                  testPrefix="shop"
+                />
+                {shopList.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                    <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm">No items match your filters.</p>
                   </div>
-                  <div className="flex items-center gap-1.5 text-sm">
-                    <Coins className="w-4 h-4 text-yellow-400" />
-                    <span className="font-mono font-bold text-yellow-400">{gold}</span>
-                    <span className="text-muted-foreground">gold</span>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {shopList.map(item => {
+                      const owned = isOwned(item);
+                      const locked = isLocked(item);
+                      const afford = canAfford(item);
+                      return (
+                        <CosmeticCard
+                          key={item.id} item={item}
+                          equipped={isEquipped(item)}
+                          owned={owned} locked={locked} afford={afford}
+                          requiredLevel={item.requiredLevel}
+                          onEquip={() => equipItem(item)}
+                          onBuy={() => onBuyItem(item)}
+                          isPurchasing={isPurchasing}
+                          testId={`shop-item-${item.id}`}
+                        />
+                      );
+                    })}
                   </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {filteredShop.map(item => {
-                    const rStyle = RARITY_STYLE[item.rarity] ?? RARITY_STYLE.common;
-                    const isOwned = ownedIds.includes(item.id);
-                    const slotKey = CATEGORY_SLOT[item.category];
-                    const isEquipped = config[slotKey] === item.id;
-                    const canAfford = gold >= item.goldCost;
-                    return (
-                      <Card key={item.id} className={`p-3 flex flex-col gap-2 ${isOwned ? 'opacity-80' : ''}`}
-                        data-testid={`shop-item-${item.id}`}>
-                        {/* Icon swatch */}
-                        <div className="w-14 h-14 rounded-xl flex items-center justify-center mx-auto"
-                          style={{ backgroundColor: `${item.color}22`, border: `2px solid ${item.color}60` }}>
-                          <div className="w-7 h-7 rounded-md" style={{ backgroundColor: item.color }} />
-                        </div>
-                        {/* Info */}
-                        <div className="text-center space-y-1">
-                          <p className="text-xs font-semibold leading-tight">{item.name}</p>
-                          <p className="text-xs text-muted-foreground leading-tight line-clamp-2">{item.description}</p>
-                          <Badge className={`text-xs ${rStyle.className}`} variant="outline">
-                            {rStyle.label}
-                          </Badge>
-                        </div>
-                        {/* Price + action */}
-                        <div className="flex items-center gap-1 justify-center text-sm">
-                          <Coins className="w-3.5 h-3.5 text-yellow-400" />
-                          <span className={`font-mono font-bold ${canAfford || isOwned ? 'text-yellow-400' : 'text-destructive'}`}>
-                            {item.goldCost}
-                          </span>
-                        </div>
-                        {isOwned ? (
-                          <Button size="sm" variant={isEquipped ? "default" : "outline"} className="w-full text-xs"
-                            onClick={() => onEquipItem(item)}
-                            data-testid={`button-equip-shop-${item.id}`}>
-                            {isEquipped ? "Equipped" : "Equip"}
-                          </Button>
-                        ) : (
-                          <Button size="sm" className="w-full text-xs"
-                            disabled={!canAfford || isPurchasing}
-                            onClick={() => onBuyItem(item)}
-                            data-testid={`button-buy-${item.id}`}>
-                            {canAfford ? "Buy" : "Need more gold"}
-                          </Button>
-                        )}
-                      </Card>
-                    );
-                  })}
-                </div>
+                )}
               </TabsContent>
             </Tabs>
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+// ── Filter bar (category + rarity + search) ───────────────────────────
+function FilterBar({
+  layerFilter, setLayerFilter, rarityFilter, setRarityFilter, search, setSearch, testPrefix,
+}: {
+  layerFilter: CosmeticLayer | "all"; setLayerFilter: (v: CosmeticLayer | "all") => void;
+  rarityFilter: Rarity | "all"; setRarityFilter: (v: Rarity | "all") => void;
+  search: string; setSearch: (v: string) => void; testPrefix: string;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search items..."
+          className="pl-9"
+          data-testid={`input-search-${testPrefix}`}
+        />
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        {LAYER_TABS.map(t => (
+          <Button key={t.id} size="sm" variant={layerFilter === t.id ? "default" : "outline"}
+            onClick={() => setLayerFilter(t.id)}
+            data-testid={`filter-${testPrefix}-${t.id}`}>
+            {t.label}
+          </Button>
+        ))}
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <Button size="sm" variant={rarityFilter === "all" ? "default" : "outline"}
+          onClick={() => setRarityFilter("all")}
+          data-testid={`rarity-${testPrefix}-all`}>
+          All Rarities
+        </Button>
+        {RARITY_ORDER.map(r => (
+          <Button key={r} size="sm" variant={rarityFilter === r ? "default" : "outline"}
+            onClick={() => setRarityFilter(r)}
+            data-testid={`rarity-${testPrefix}-${r}`}>
+            <span className="w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: RARITY_META[r].hex }} />
+            {RARITY_META[r].label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Cosmetic card (shared by wardrobe + shop) ─────────────────────────
+function CosmeticCard({
+  item, equipped, owned, locked, afford, requiredLevel, onEquip, onBuy, isPurchasing, testId,
+}: {
+  item: CosmeticItem;
+  equipped: boolean;
+  owned?: boolean;
+  locked?: boolean;
+  afford?: boolean;
+  requiredLevel?: number;
+  onEquip: () => void;
+  onBuy?: () => void;
+  isPurchasing?: boolean;
+  testId: string;
+}) {
+  const m = RARITY_META[item.rarity];
+  const ownedResolved = owned ?? true; // wardrobe always owned
+  return (
+    <Card
+      className={`p-3 flex flex-col gap-2 ${equipped ? "border-primary/50 bg-primary/5" : ""}`}
+      style={item.rarity !== "common" && ownedResolved ? { boxShadow: `0 0 0 1px ${m.hex}33` } : undefined}
+      data-testid={testId}
+    >
+      <div className="w-14 h-14 rounded-md flex items-center justify-center mx-auto relative"
+        style={{ backgroundColor: `${item.color}22`, border: `2px solid ${item.color}60` }}>
+        <div className="w-7 h-7 rounded-sm" style={{ backgroundColor: item.color }} />
+        {locked && (
+          <div className="absolute inset-0 rounded-md bg-background/70 flex items-center justify-center">
+            <Lock className="w-5 h-5 text-muted-foreground" />
+          </div>
+        )}
+      </div>
+
+      <div className="text-center space-y-1">
+        <p className="text-xs font-semibold leading-tight">{item.name}</p>
+        <p className="text-xs text-muted-foreground leading-tight line-clamp-2">{item.description}</p>
+        <div className="flex justify-center"><RarityBadge rarity={item.rarity} /></div>
+      </div>
+
+      {ownedResolved ? (
+        <Button size="sm" variant={equipped ? "default" : "outline"} className="w-full text-xs"
+          onClick={onEquip}
+          data-testid={`button-equip-${item.id}`}>
+          {equipped ? "Equipped" : "Equip"}
+        </Button>
+      ) : locked ? (
+        <Button size="sm" variant="outline" className="w-full text-xs" disabled
+          data-testid={`button-locked-${item.id}`}>
+          Reach Lv {requiredLevel}
+        </Button>
+      ) : (
+        <>
+          <div className="flex items-center gap-1 justify-center text-sm">
+            <Coins className="w-3.5 h-3.5 text-yellow-400" />
+            <span className={`font-mono font-bold ${afford ? "text-yellow-400" : "text-destructive"}`}>
+              {item.goldCost}
+            </span>
+          </div>
+          <Button size="sm" className="w-full text-xs" disabled={!afford || isPurchasing}
+            onClick={onBuy}
+            data-testid={`button-buy-${item.id}`}>
+            {afford ? "Buy" : "Need more Coins"}
+          </Button>
+        </>
+      )}
+    </Card>
   );
 }
 

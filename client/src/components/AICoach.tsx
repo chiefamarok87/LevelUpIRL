@@ -2,15 +2,17 @@ import { useState } from "react";
 import { Bot, Sword, Shield, Star, Zap, RefreshCw, Flame, Target, UserCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import AvatarDisplay, { type AvatarAppearance } from "@/components/AvatarDisplay";
+import AvatarDisplay from "@/components/AvatarDisplay";
+import { type AvatarAppearance } from "@shared/avatarCatalog";
 
-// Portrait: clips the SVG avatar to show just the head area
+// Portrait: clips the SVG avatar to show just the head area.
+// size="sm" renders at 84px wide (viewBox 0 0 200 340 → scale 0.42).
+// Head center is at (100, 58) in viewBox → (~42px, ~24px) rendered.
+// Shift so the head sits centered in the 48px circle.
 function AvatarPortrait({ appearance }: { appearance: AvatarAppearance }) {
-  // AvatarDisplay size="sm" renders at 70x117px (viewBox 0 0 120 200)
-  // Head center is at ~y=40px in the rendered output. We shift up to crop to head.
   return (
     <div className="w-12 h-12 rounded-full border border-border bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center">
-      <div style={{ marginTop: -28, marginLeft: -11, pointerEvents: "none" }}>
+      <div style={{ marginTop: -2, marginLeft: -18, pointerEvents: "none" }}>
         <AvatarDisplay appearance={appearance} size="sm" />
       </div>
     </div>

@@ -142,20 +142,37 @@ export type Message = typeof messages.$inferSelect;
 export const avatarConfig = pgTable("avatar_config", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).unique().notNull(),
-  skinTone: varchar("skin_tone").notNull().default("medium"),
+  avatarName: varchar("avatar_name").notNull().default("Hero"),
+  // ── Base body (V2) ──
+  bodyType: varchar("body_type").notNull().default("average"),
+  height: varchar("height").notNull().default("medium"),
+  skinTone: varchar("skin_tone").notNull().default("tone-08"),
   hairStyle: varchar("hair_style").notNull().default("short"),
   hairColor: varchar("hair_color").notNull().default("brown"),
   eyeColor: varchar("eye_color").notNull().default("brown"),
-  avatarName: varchar("avatar_name").notNull().default("Hero"),
+  eyeStyle: varchar("eye_style").notNull().default("round"),
+  eyebrowStyle: varchar("eyebrow_style").notNull().default("natural"),
+  noseStyle: varchar("nose_style").notNull().default("soft"),
+  mouthStyle: varchar("mouth_style").notNull().default("smile"),
+  facialHair: varchar("facial_hair").notNull().default("none"),
+  // ── Equipped layers (V2) ──
+  equippedTop: varchar("equipped_top"),
+  equippedBottom: varchar("equipped_bottom"),
+  equippedFootwear: varchar("equipped_footwear"),
+  equippedHeadwear: varchar("equipped_headwear"),
+  equippedAccessory: varchar("equipped_accessory"),
+  equippedMask: varchar("equipped_mask"),
+  equippedBack: varchar("equipped_back"),
+  equippedEffect: varchar("equipped_effect"),
+  equippedEmote: varchar("equipped_emote"),
+  // ── Legacy (kept for back-compat; no longer written) ──
   equippedHelmet: varchar("equipped_helmet"),
   equippedArmor: varchar("equipped_armor"),
   equippedWeapon: varchar("equipped_weapon"),
   equippedCape: varchar("equipped_cape"),
-  equippedAccessory: varchar("equipped_accessory"),
   equippedShirt: varchar("equipped_shirt"),
   equippedPants: varchar("equipped_pants"),
   equippedFace: varchar("equipped_face"),
-  equippedEmote: varchar("equipped_emote"),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
@@ -171,6 +188,9 @@ export const shopItems = pgTable("shop_items", {
   goldCost: integer("gold_cost").notNull(),
   rarity: varchar("rarity").notNull().default("common"),
   color: varchar("color").notNull().default("#888888"),
+  style: varchar("style").notNull().default("tee"),
+  unlockMethod: varchar("unlock_method").notNull().default("coins"),
+  requiredLevel: integer("required_level").notNull().default(1),
 });
 export type ShopItem = typeof shopItems.$inferSelect;
 

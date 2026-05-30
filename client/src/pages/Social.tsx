@@ -21,39 +21,11 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
-import AvatarDisplay, { AvatarAppearance } from "@/components/AvatarDisplay";
+import AvatarDisplay from "@/components/AvatarDisplay";
+import { resolveAppearance, type AvatarAppearance } from "@shared/avatarCatalog";
 
-function getEmoteTypeSocial(id: string | null): string | null {
-  if (!id) return null;
-  if (id.startsWith("e-")) return id.slice(2);
-  return null;
-}
-function getFaceTypeSocial(id: string | null): "glasses" | "shades" | "earrings" | "goggles" | null {
-  if (!id) return null;
-  if (id.startsWith("fa-glasses")) return "glasses";
-  if (id.startsWith("fa-shades"))  return "shades";
-  if (id.startsWith("fa-ear"))     return "earrings";
-  if (id.startsWith("fa-goggles")) return "goggles";
-  return null;
-}
-function resolveAvatarSocial(config: any, shopItems: any[]): AvatarAppearance {
-  const find = (id: string | null) => shopItems.find((i: any) => i.id === id);
-  return {
-    skinTone:  config.skinTone  || "medium",
-    hairStyle: config.hairStyle || "short",
-    hairColor: config.hairColor || "black",
-    eyeColor:  config.eyeColor  || "brown",
-    helmetColor:    find(config.equippedHelmet)?.color    ?? null,
-    armorColor:     find(config.equippedArmor)?.color     ?? null,
-    weaponColor:    find(config.equippedWeapon)?.color    ?? null,
-    capeColor:      find(config.equippedCape)?.color      ?? null,
-    accessoryColor: find(config.equippedAccessory)?.color ?? null,
-    shirtColor:     find(config.equippedShirt)?.color     ?? null,
-    pantsColor:     find(config.equippedPants)?.color     ?? null,
-    faceType:       getFaceTypeSocial(config.equippedFace   ?? null),
-    faceColor:      find(config.equippedFace)?.color        ?? null,
-    emote:          null,
-  };
+function resolveAvatarSocial(config: any): AvatarAppearance {
+  return resolveAppearance(config);
 }
 
 const LEVEL_TITLES = [
@@ -355,7 +327,7 @@ export default function Social() {
   const sent      = friendships.filter((f: any) => f.status === 'pending' && f.senderId === myId);
   const myGroupIds = new Set(myGroups.map((g: any) => g.id));
   const myOwnedEmotes = shopItems.filter((i: any) => i.category === 'emote' && (myAvatarConfig?.ownedItems || []).includes(i.id));
-  const myAvatarAppearance: AvatarAppearance | null = myAvatarConfig ? resolveAvatarSocial(myAvatarConfig, shopItems) : null;
+  const myAvatarAppearance: AvatarAppearance | null = myAvatarConfig ? resolveAvatarSocial(myAvatarConfig) : null;
 
   const isAlreadyFriend = (userId: string) =>
     friendships.some((f: any) =>
@@ -727,7 +699,7 @@ export default function Social() {
                 <div className="flex items-end justify-center gap-8 flex-wrap py-4 min-h-[180px]">
                   {/* Accepted friends' avatars */}
                   {friendAvatars.filter((fa: any) => fa.config).map((fa: any) => {
-                    const friendAppearance = resolveAvatarSocial(fa.config, shopItems);
+                    const friendAppearance = resolveAvatarSocial(fa.config);
                     return (
                       <div key={fa.user.id} className="flex flex-col items-center gap-2" data-testid={`playspace-friend-${fa.user.id}`}>
                         <AvatarDisplay appearance={friendAppearance} size="md" />
@@ -743,7 +715,7 @@ export default function Social() {
                   <div className="flex flex-col items-center gap-2" data-testid="playspace-my-avatar">
                     <div className="relative">
                       <AvatarDisplay
-                        appearance={{ ...(myAvatarAppearance || { skinTone: "medium", hairStyle: "short", hairColor: "black", eyeColor: "brown" }), emote: myActiveEmote || undefined }}
+                        appearance={{ ...(myAvatarAppearance || resolveAppearance(null)), emote: myActiveEmote }}
                         size="lg" />
                       <div className="absolute -top-2 -right-2 bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-tight">
                         YOU
@@ -773,8 +745,8 @@ export default function Social() {
                     </Button>
                     {myOwnedEmotes.map((item: any) => (
                       <Button key={item.id} size="sm"
-                        variant={myActiveEmote === getEmoteTypeSocial(item.id) ? "default" : "outline"}
-                        onClick={() => setMyActiveEmote(myActiveEmote === getEmoteTypeSocial(item.id) ? null : getEmoteTypeSocial(item.id))}
+                        variant={myActiveEmote === item.style ? "default" : "outline"}
+                        onClick={() => setMyActiveEmote(myActiveEmote === item.style ? null : item.style)}
                         data-testid={`button-emote-ps-${item.id}`}>
                         {item.name}
                       </Button>

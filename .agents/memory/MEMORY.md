@@ -1,0 +1,1 @@
+- [Avatar System V2](avatar-system-v2.md) — layered SVG humanoid + data-driven cosmetic catalog; unlock rules must be enforced server-side, not just UI.

@@ -50,19 +50,26 @@ interface GuestData {
 }
 
 export interface GuestAvatarConfig {
+  avatarName: string;
+  bodyType: string;
+  height: string;
   skinTone: string;
   hairStyle: string;
   hairColor: string;
   eyeColor: string;
-  avatarName: string;
-  equippedHelmet: string | null;
-  equippedArmor: string | null;
-  equippedWeapon: string | null;
-  equippedCape: string | null;
+  eyeStyle: string;
+  eyebrowStyle: string;
+  noseStyle: string;
+  mouthStyle: string;
+  facialHair: string;
+  equippedTop: string | null;
+  equippedBottom: string | null;
+  equippedFootwear: string | null;
+  equippedHeadwear: string | null;
   equippedAccessory: string | null;
-  equippedShirt: string | null;
-  equippedPants: string | null;
-  equippedFace: string | null;
+  equippedMask: string | null;
+  equippedBack: string | null;
+  equippedEffect: string | null;
   equippedEmote: string | null;
 }
 
@@ -296,10 +303,12 @@ export function saveGuestReflection(reflection: Omit<GuestReflection, 'id'>): Gu
 // ── Avatar ────────────────────────────────────────────────────────────
 
 const DEFAULT_AVATAR: GuestAvatarConfig = {
-  skinTone: 'medium', hairStyle: 'short', hairColor: 'brown',
-  eyeColor: 'brown', avatarName: 'Hero',
-  equippedHelmet: null, equippedArmor: null,
-  equippedWeapon: null, equippedCape: null, equippedAccessory: null,
+  avatarName: 'Hero',
+  bodyType: 'average', height: 'medium', skinTone: 'tone-08',
+  hairStyle: 'short', hairColor: 'brown', eyeColor: 'brown',
+  eyeStyle: 'round', eyebrowStyle: 'natural', noseStyle: 'soft', mouthStyle: 'smile', facialHair: 'none',
+  equippedTop: null, equippedBottom: null, equippedFootwear: null, equippedHeadwear: null,
+  equippedAccessory: null, equippedMask: null, equippedBack: null, equippedEffect: null, equippedEmote: null,
 };
 
 export function getGuestAvatarConfig(): GuestAvatarConfig {
