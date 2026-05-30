@@ -186,6 +186,44 @@ async function main(): Promise<void> {
       const types = (r.json?.decorations ?? []).map((d: any) => d.type);
       check("locked decoration kept at level", types.includes(LOCKED_DECO), `got ${JSON.stringify(types)}`);
     }
+
+    // 9. Layout sanitization: unknown widget ids are dropped and out-of-range
+    //    grid coordinates/sizes are clamped to valid ranges (x:0-11, y:0-1000,
+    //    w:1-12, h:1-40). A real widget id with absurd geometry survives but is
+    //    clamped; a bogus widget id is filtered out entirely.
+    {
+      const r = await api(lowbie, "PUT", "/api/player-space", {
+        layouts: {
+          Default: [
+            { i: "quests", x: 999, y: -5, w: 100, h: 0 },
+            { i: "not-a-widget", x: 0, y: 0, w: 4, h: 4 },
+          ],
+        },
+        activeLayout: "Default",
+      });
+      check("save layout -> 200", r.status === 200, `status ${r.status}`);
+      const items = r.json?.layouts?.Default ?? [];
+      const ids = items.map((it: any) => it.i);
+      check("unknown widget id dropped from layout", !ids.includes("not-a-widget"), `got ${JSON.stringify(ids)}`);
+      check("known widget id kept in layout", ids.includes("quests"), `got ${JSON.stringify(ids)}`);
+      const quests = items.find((it: any) => it.i === "quests");
+      check("x clamped to max (11)", quests?.x === 11, `got ${quests?.x}`);
+      check("y clamped to min (0)", quests?.y === 0, `got ${quests?.y}`);
+      check("w clamped to max (12)", quests?.w === 12, `got ${quests?.w}`);
+      check("h clamped to min (1)", quests?.h === 1, `got ${quests?.h}`);
+    }
+
+    // 10. A non-object `layouts` payload is rejected outright (400) and does not
+    //     clobber the previously-saved valid layout.
+    {
+      const r = await api(lowbie, "PUT", "/api/player-space", { layouts: "not-an-object" });
+      check("non-object layouts -> 400", r.status === 400, `status ${r.status}`);
+      const arr = await api(lowbie, "PUT", "/api/player-space", { layouts: [] });
+      check("array layouts -> 400", arr.status === 400, `status ${arr.status}`);
+      const get = await api(lowbie, "GET", "/api/player-space");
+      const ids = (get.json?.layouts?.Default ?? []).map((it: any) => it.i);
+      check("rejected layouts did not clobber saved layout", ids.includes("quests"), `got ${JSON.stringify(ids)}`);
+    }
   } finally {
     // Clean up our seeded users (cascades to player_space + space_likes).
     await db.delete(users).where(inArray(users.id, [lowbie, champion]));
