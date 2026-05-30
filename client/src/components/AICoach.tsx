@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Bot, Sword, Shield, Star, Zap, RefreshCw, Flame, Target, UserCircle2 } from "lucide-react";
+import { Bot, Sword, Shield, Star, Zap, RefreshCw, Flame, Target, UserCircle2, Footprints, Wind, Droplets, Dumbbell } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { type AvatarAppearance } from "@shared/avatarCatalog";
+import { todayPlayMinutes } from "@/lib/gamingLog";
 
 // Portrait: clips the SVG avatar to show just the head area.
 // size="sm" renders at 84px wide (viewBox 0 0 200 340 → scale 0.42).
@@ -44,11 +45,59 @@ interface AICoachProps {
 }
 
 interface Recommendation {
-  type: "priority" | "streak" | "small-win" | "challenge" | "rest";
+  type: "priority" | "streak" | "small-win" | "challenge" | "rest" | "wellness";
   title: string;
   description: string;
   icon: typeof Sword;
   color: string;
+}
+
+function buildWellness(
+  mood: string | undefined,
+  level: number,
+  inRecoveryMode: boolean,
+  gamingMinutes: number,
+  completedCount: number,
+): Recommendation[] {
+  const wellness: Recommendation[] = [];
+
+  if (gamingMinutes >= 120) {
+    wellness.push({
+      type: "wellness",
+      title: "You've gamed 2h+ today",
+      description: "Stand up, stretch, and drink some water before the next round. Your reflexes will thank you.",
+      icon: Footprints,
+      color: "text-chart-2",
+    });
+  } else if (gamingMinutes >= 60) {
+    wellness.push({
+      type: "wellness",
+      title: "Hydration check",
+      description: "An hour of play in — grab some water and roll your shoulders to stay sharp.",
+      icon: Droplets,
+      color: "text-chart-2",
+    });
+  }
+
+  if (mood === "tired" || mood === "frustrated" || inRecoveryMode) {
+    wellness.push({
+      type: "wellness",
+      title: "Reset with your breath",
+      description: "Feeling off? Try a round of box breathing in Peace of Mind — 4 in, 4 hold, 4 out, 4 hold.",
+      icon: Wind,
+      color: "text-chart-3",
+    });
+  }
+
+  const nudges = [
+    { title: "Move your body", description: "A quick desk routine in Workout loosens you up and earns XP.", icon: Dumbbell },
+    { title: "Protect your sleep", description: "Wind the screen down 30 minutes before bed for sharper play tomorrow.", icon: Wind },
+    { title: "Posture check", description: "Sit tall, feet flat, screen at eye level. Small fixes, big difference.", icon: Footprints },
+  ];
+  const pick = nudges[(level + completedCount) % nudges.length];
+  wellness.push({ type: "wellness", title: pick.title, description: pick.description, icon: pick.icon, color: "text-chart-1" });
+
+  return wellness;
 }
 
 function buildRecommendations(
@@ -58,6 +107,7 @@ function buildRecommendations(
   mood: string | undefined,
   level: number,
   inRecoveryMode: boolean,
+  gamingMinutes: number,
 ): Recommendation[] {
   const completedIds = new Set(completions.map(c => c.habitId));
   const remaining = habits.filter(h => !completedIds.has(h.id));
@@ -149,7 +199,8 @@ function buildRecommendations(
     });
   }
 
-  return recs.slice(0, 3);
+  const wellness = buildWellness(mood, level, inRecoveryMode, gamingMinutes, completions.length);
+  return [...recs.slice(0, 3), ...wellness].slice(0, 4);
 }
 
 export default function AICoach({
@@ -226,7 +277,7 @@ export default function AICoach({
   const activeEmote = reactionEmote ?? idleEmote;
 
   const generate = () => {
-    const recs = buildRecommendations(habits, completions, streak, mood, level, inRecoveryMode);
+    const recs = buildRecommendations(habits, completions, streak, mood, level, inRecoveryMode, todayPlayMinutes());
     setRecommendations(recs);
     setGenerated(true);
     triggerReaction("wave", null, 2500);

@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import {
   User, Target, BarChart3, Smile, Trophy, Clock, BookOpen, Sparkles,
-  Flame, Star, Award, Crown, Zap, Footprints, X, Coins, type LucideIcon,
+  Flame, Star, Award, Crown, Zap, Footprints, X, Coins,
+  Gamepad2, Wind, Dumbbell, type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,11 +16,16 @@ import ReflectionLog from "@/components/ReflectionLog";
 import LifeScheduler from "@/components/LifeScheduler";
 import AICoach from "@/components/AICoach";
 import CreateHabitDialog from "@/components/CreateHabitDialog";
+import GamingTracker from "@/components/GamingTracker";
+import MoveReminders from "@/components/MoveReminders";
+import PeaceOfMind from "@/components/PeaceOfMind";
+import WorkoutHub from "@/components/WorkoutHub";
 import { WIDGETS_BY_ID } from "@shared/playerSpaceCatalog";
 import type { AvatarAppearance } from "@shared/avatarCatalog";
 
 const ICONS: Record<string, LucideIcon> = {
   User, Target, BarChart3, Smile, Trophy, Clock, BookOpen, Sparkles,
+  Gamepad2, Footprints, Wind, Dumbbell,
 };
 
 export interface WidgetCtx {
@@ -242,6 +248,18 @@ export function WidgetBody({ id, ctx }: { id: string; ctx: WidgetCtx }) {
 
     case "schedule":
       return <LifeScheduler onTimerComplete={ctx.onTimerComplete} />;
+
+    case "gaming":
+      return <GamingTracker onReward={ctx.onTimerComplete} />;
+
+    case "movement":
+      return <MoveReminders onReward={ctx.onTimerComplete} />;
+
+    case "peace":
+      return <PeaceOfMind onReward={ctx.onTimerComplete} />;
+
+    case "workout":
+      return <WorkoutHub onReward={ctx.onTimerComplete} />;
 
     case "reflection":
       return (

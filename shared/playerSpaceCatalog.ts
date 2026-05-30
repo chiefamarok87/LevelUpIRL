@@ -114,6 +114,10 @@ export const WIDGETS: WidgetDef[] = [
   { id: "schedule",     name: "Schedule",     icon: "Clock",      description: "Time-block focus sessions.",      defaultSize: { w: 12, h: 8, minW: 6, minH: 6 } },
   { id: "reflection",   name: "Reflection",   icon: "BookOpen",   description: "Daily journal entries.",          defaultSize: { w: 12, h: 7, minW: 6, minH: 6 } },
   { id: "coach",        name: "AI Coach",     icon: "Sparkles",   description: "Personalized encouragement.",     defaultSize: { w: 12, h: 8, minW: 6, minH: 6 } },
+  { id: "gaming",       name: "Gaming Hours", icon: "Gamepad2",   description: "Track play time and breaks.",     defaultSize: { w: 12, h: 9, minW: 6, minH: 7 } },
+  { id: "movement",     name: "Move Alarms",  icon: "Footprints", description: "Reminders to get up and move.",   defaultSize: { w: 12, h: 8, minW: 6, minH: 6 } },
+  { id: "peace",        name: "Peace of Mind",icon: "Wind",       description: "Calming tips and breathing.",     defaultSize: { w: 12, h: 9, minW: 6, minH: 7 } },
+  { id: "workout",      name: "Workout",      icon: "Dumbbell",   description: "Routines and body tips.",         defaultSize: { w: 12, h: 9, minW: 6, minH: 7 } },
 ];
 
 export const WIDGET_IDS = WIDGETS.map((w) => w.id);
@@ -127,8 +131,12 @@ export const DEFAULT_LAYOUTS: Record<string, WidgetLayoutItem[]> = {
     { i: "mood",         x: 0, y: 15, w: 12, h: 7, minW: 6, minH: 6 },
     { i: "achievements", x: 0, y: 22, w: 12, h: 6, minW: 6, minH: 5 },
     { i: "coach",        x: 0, y: 28, w: 12, h: 8, minW: 6, minH: 6 },
-    { i: "schedule",     x: 0, y: 36, w: 12, h: 8, minW: 6, minH: 6 },
-    { i: "reflection",   x: 0, y: 44, w: 12, h: 7, minW: 6, minH: 6 },
+    { i: "gaming",       x: 0, y: 36, w: 12, h: 9, minW: 6, minH: 7 },
+    { i: "movement",     x: 0, y: 45, w: 12, h: 8, minW: 6, minH: 6 },
+    { i: "peace",        x: 0, y: 53, w: 12, h: 9, minW: 6, minH: 7 },
+    { i: "workout",      x: 0, y: 62, w: 12, h: 9, minW: 6, minH: 7 },
+    { i: "schedule",     x: 0, y: 71, w: 12, h: 8, minW: 6, minH: 6 },
+    { i: "reflection",   x: 0, y: 79, w: 12, h: 7, minW: 6, minH: 6 },
   ],
   Minimal: [
     { i: "quests", x: 0, y: 0, w: 12, h: 8, minW: 6, minH: 6 },

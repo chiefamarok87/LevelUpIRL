@@ -2,13 +2,14 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Gamepad2, Briefcase, Dumbbell, CalendarCheck, BookOpen,
   Utensils, Moon, Plus, Trash2, Bell, BellOff, Play, Square,
-  AlarmClock, ChevronDown, ChevronUp, Clock
+  AlarmClock, ChevronDown, ChevronUp, Clock, Upload
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { parseIcs, todaysTimedEvents } from "@/lib/icsImport";
 
 // Activity category definitions
 const CATEGORIES = [
@@ -75,6 +76,18 @@ function sortByTime(items: ScheduledItem[]) {
   return [...items].sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
 }
 
+/* best-effort category from a calendar event title */
+function guessCategory(title: string): CategoryValue {
+  const t = title.toLowerCase();
+  if (/(gym|workout|run|lift|yoga|exercise|fitness|training)/.test(t)) return "workout";
+  if (/(game|gaming|raid|ranked|scrim|tournament|esports)/.test(t)) return "gaming";
+  if (/(lunch|dinner|breakfast|meal|coffee|brunch)/.test(t)) return "meal";
+  if (/(study|class|lecture|exam|homework|read|course)/.test(t)) return "study";
+  if (/(sleep|rest|nap|break|relax)/.test(t)) return "rest";
+  if (/(meeting|standup|stand-up|call|work|sync|interview|review|1:1)/.test(t)) return "work";
+  return "appointment";
+}
+
 /* ── component ──────────────────────────── */
 export default function LifeScheduler({ onTimerComplete }: { onTimerComplete?: (xp: number, category: string) => void } = {}) {
   const { toast } = useToast();
@@ -92,6 +105,7 @@ export default function LifeScheduler({ onTimerComplete }: { onTimerComplete?: (
     note: string;
   }>({ title: "", category: "work", scheduledTime: "", durationMinutes: 60, note: "" });
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   /* ── load on mount ── */
   useEffect(() => {
@@ -153,6 +167,42 @@ export default function LifeScheduler({ onTimerComplete }: { onTimerComplete?: (
     toast({ title: "Scheduled!", description: `"${item.title}" added to your day.` });
   };
 
+  /* ── import .ics (Google / Outlook calendar export) ── */
+  const handleIcsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const events = todaysTimedEvents(parseIcs(text));
+      if (events.length === 0) {
+        toast({ title: "No events for today", description: "We didn't find any timed events scheduled for today in that file." });
+        return;
+      }
+      const imported: ScheduledItem[] = events.map((ev, i) => {
+        const hh = String(ev.start.getHours()).padStart(2, "0");
+        const mm = String(ev.start.getMinutes()).padStart(2, "0");
+        const durationMinutes = ev.end ? Math.max(5, Math.round((ev.end.getTime() - ev.start.getTime()) / 60000)) : 60;
+        return {
+          id: `ics_${Date.now()}_${i}`,
+          title: ev.title,
+          category: guessCategory(ev.title),
+          scheduledTime: `${hh}:${mm}`,
+          durationMinutes,
+          note: "Imported from calendar",
+          createdAt: new Date().toISOString(),
+        };
+      });
+      const updated = [...items, ...imported];
+      setItems(updated); save(STORAGE_KEY, updated);
+      setExpanded(true);
+      toast({ title: `Imported ${imported.length} event${imported.length > 1 ? "s" : ""}`, description: "Today's calendar events were added to your schedule." });
+    } catch {
+      toast({ title: "Couldn't read that file", description: "Make sure it's a valid .ics calendar export.", variant: "destructive" });
+    } finally {
+      e.target.value = "";
+    }
+  };
+
   /* ── delete ── */
   const removeItem = (id: string) => {
     const updated = items.filter(i => i.id !== id);
@@ -212,6 +262,18 @@ export default function LifeScheduler({ onTimerComplete }: { onTimerComplete?: (
               title={notifOk ? "Notifications enabled" : "Enable alarm notifications"}
             >
               {notifOk ? <Bell className="w-4 h-4 text-primary" /> : <BellOff className="w-4 h-4 text-muted-foreground" />}
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".ics,text/calendar"
+              className="hidden"
+              onChange={handleIcsFile}
+              data-testid="input-ics-file"
+            />
+            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}
+              data-testid="button-import-calendar" className="gap-2" title="Import a Google or Outlook calendar (.ics)">
+              <Upload className="w-4 h-4" /> Import
             </Button>
             <Button variant="outline" size="sm" onClick={() => { setShowForm(s => !s); setExpanded(true); }}
               data-testid="button-add-event" className="gap-2">
