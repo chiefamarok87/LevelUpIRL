@@ -232,7 +232,21 @@ export default function PlayerSpace() {
     onSaveMood: saveMood, onSaveReflection: saveReflection, onTimerComplete: handleTimerComplete,
   };
 
-  const layout = (space.layouts[space.activeLayout] || []).filter((w) => w.i !== "avatar");
+  // Force every widget to be a full-width horizontal panel and stack them
+  // vertically. This also migrates any legacy narrow (w<12) layout persisted in
+  // localStorage / the DB — those would otherwise render as cramped columns.
+  const rawLayout = (space.layouts[space.activeLayout] || []).filter((w) => w.i !== "avatar");
+  const layout = [...rawLayout]
+    .sort((a, b) => (a.y - b.y) || (a.x - b.x))
+    .reduce<WidgetLayoutItem[]>((acc, item) => {
+      const def = WIDGETS_BY_ID[item.i]?.defaultSize;
+      // Keep the user's height only if the item is already migrated (full width);
+      // otherwise fall back to the catalog default for the horizontal panel.
+      const h = item.w === 12 ? item.h : (def?.h ?? item.h);
+      const y = acc.reduce((sum, p) => sum + p.h, 0);
+      acc.push({ ...item, x: 0, w: 12, y, h, minW: def?.minW, minH: def?.minH });
+      return acc;
+    }, []);
 
   return (
     <div className="min-h-screen bg-background" style={buildThemeVars(space)}>
@@ -314,6 +328,7 @@ export default function PlayerSpace() {
               margin={[12, 12]}
               isDraggable={editing}
               isResizable={editing}
+              resizeHandles={["s"]}
               draggableHandle=".widget-drag-handle"
               onLayoutChange={handleLayoutChange}
               compactType="vertical"
