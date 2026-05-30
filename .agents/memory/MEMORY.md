@@ -1,3 +1,4 @@
 - [Avatar System V2](avatar-system-v2.md) — layered SVG humanoid + data-driven cosmetic catalog; unlock rules must be enforced server-side, not just UI.
 - [react-grid-layout v2 legacy entry](react-grid-layout-v2.md) — installed RGL is v2; import from `react-grid-layout/legacy` to get v1-style WidthProvider API.
 - [Player Space avatar banner](player-space-avatar-banner.md) — avatar is a top hero banner, NOT a grid widget; keep it out of WIDGETS/DEFAULT_LAYOUTS.
+- [Testing OIDC-guarded routes](replit-oidc-route-testing.md) — inject req.user via header before registerRoutes to test real routes without the OIDC login flow.
