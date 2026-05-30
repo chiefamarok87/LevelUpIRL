@@ -5,12 +5,13 @@ import {
   Users, MessageSquare, Trophy, Search, UserPlus, Check, X,
   Send, ChevronLeft, Plus, LogIn, Gamepad2, Dumbbell, BookOpen,
   Coffee, Music, Palette, Globe, Hand, Activity, PartyPopper,
-  Sparkles, Smile
+  Sparkles, Smile, History, Loader2, ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -281,6 +282,14 @@ export default function Social() {
   const awayCaptured = useRef(false);
   const seenMarked = useRef(false);
 
+  // Persistent history of reactions received over time (newest-first), loaded
+  // lazily the first time the play space opens and paginated via a cursor.
+  const HISTORY_PAGE_SIZE = 15;
+  const [reactionHistory, setReactionHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyHasMore, setHistoryHasMore] = useState(true);
+  const historyLoaded = useRef(false);
+
   // Transient floating reactions shown over avatars in the play space.
   interface Reaction { key: string; targetId: string; emote: string; senderName: string; }
   const [reactions, setReactions] = useState<Reaction[]>([]);
@@ -393,6 +402,35 @@ export default function Social() {
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/avatar/emotes/missed'] }); },
   });
+
+  // Load a page of reaction history, appending older rows. `reset` reloads from
+  // the top (used on the first open of the play space).
+  const loadReactionHistory = async (reset = false) => {
+    if (historyLoading) return;
+    setHistoryLoading(true);
+    try {
+      const params = new URLSearchParams({ limit: String(HISTORY_PAGE_SIZE) });
+      if (!reset && reactionHistory.length > 0) {
+        params.set('before', reactionHistory[reactionHistory.length - 1].createdAt);
+      }
+      const res = await apiRequest('GET', `/api/avatar/emotes/history?${params.toString()}`);
+      const page: any[] = await res.json();
+      setReactionHistory(prev => (reset ? page : [...prev, ...page]));
+      setHistoryHasMore(page.length === HISTORY_PAGE_SIZE);
+    } catch {
+      setHistoryHasMore(false);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  // Lazily load the reaction history the first time the play space is opened.
+  useEffect(() => {
+    if (activeTab === 'playspace' && isAuthenticated && !historyLoaded.current) {
+      historyLoaded.current = true;
+      loadReactionHistory(true);
+    }
+  }, [activeTab, isAuthenticated]);
 
   // Capture a session snapshot of away-emotes once, then mark them seen the
   // first time the player opens the play space so the indicator clears.
@@ -860,6 +898,63 @@ export default function Social() {
                 </div>
               </Card>
             )}
+
+            <Card className="p-4" data-testid="card-reaction-history">
+              <div className="flex items-center gap-2 mb-3">
+                <History className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-semibold">Reactions history</h3>
+              </div>
+              {historyLoading && reactionHistory.length === 0 ? (
+                <div className="space-y-2">
+                  {[0, 1, 2].map(i => (
+                    <div key={i} className="flex items-center gap-2.5">
+                      <Skeleton className="w-7 h-7 rounded-full shrink-0" />
+                      <Skeleton className="h-4 flex-1" />
+                    </div>
+                  ))}
+                </div>
+              ) : reactionHistory.length === 0 ? (
+                <p className="text-sm text-muted-foreground" data-testid="text-no-reactions">
+                  No reactions yet. When friends emote at you, they'll show up here.
+                </p>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    {reactionHistory.map((e: any) => {
+                      const meta = EMOTE_META(e.emote);
+                      const Icon = meta.Icon;
+                      return (
+                        <div key={e.id} className="flex items-center gap-2.5 text-sm" data-testid={`history-emote-${e.id}`}>
+                          <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: `${meta.color}22` }}>
+                            <Icon className="w-3.5 h-3.5" style={{ color: meta.color }} />
+                          </div>
+                          <span className="flex-1 min-w-0">
+                            <span className="font-medium">{e.senderName}</span>
+                            <span className="text-muted-foreground"> sent you a {meta.name}</span>
+                          </span>
+                          {e.createdAt && <span className="text-xs text-muted-foreground shrink-0">{timeAgo(e.createdAt)}</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {historyHasMore && (
+                    <div className="flex justify-center mt-3">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5"
+                        disabled={historyLoading}
+                        onClick={() => loadReactionHistory(false)}
+                        data-testid="button-load-more-reactions"
+                      >
+                        {historyLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        Load more
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </Card>
 
             <div className="rounded-xl border border-border overflow-hidden"
               style={{ background: "linear-gradient(160deg, hsl(var(--card)) 0%, hsl(var(--primary) / 0.06) 100%)", minHeight: 300 }}>

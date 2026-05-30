@@ -461,6 +461,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     catch (e) { res.status(500).json({ message: "Failed" }); }
   });
 
+  // A persistent history of reactions the user has received (not just unseen
+  // ones), newest-first and capped. Supports `?before=<ISO>` cursor pagination.
+  app.get('/api/avatar/emotes/history', isAuthenticated, async (req: any, res) => {
+    try {
+      const limitRaw = parseInt(String(req.query.limit ?? ''), 10);
+      const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? limitRaw : 20, 1), 50);
+      const beforeRaw = req.query.before ? new Date(String(req.query.before)) : undefined;
+      const before = beforeRaw && !isNaN(beforeRaw.getTime()) ? beforeRaw : undefined;
+      res.json(await storage.getEmoteHistory(req.user.claims.sub, limit, before));
+    } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
   app.post('/api/avatar/emotes/seen', isAuthenticated, async (req: any, res) => {
     try { await storage.markEmotesSeen(req.user.claims.sub); res.json({ ok: true }); }
     catch (e) { res.status(500).json({ message: "Failed" }); }

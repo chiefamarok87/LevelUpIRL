@@ -11,7 +11,7 @@ import {
 } from "@shared/schema";
 import { COSMETICS } from "@shared/avatarCatalog";
 import { db } from "./db";
-import { eq, and, gte, desc, or, ilike, ne, sql, inArray } from "drizzle-orm";
+import { eq, and, gte, lt, desc, or, ilike, ne, sql, inArray } from "drizzle-orm";
 
 export type RecentEmote = AvatarEmote & { senderName: string };
 
@@ -75,6 +75,7 @@ export interface IStorage {
   isEmoteOnCooldown(senderId: string, recipientId: string, emote: string): Promise<boolean>;
   getRecentEmotes(userId: string): Promise<RecentEmote[]>;
   getMissedEmotes(userId: string): Promise<RecentEmote[]>;
+  getEmoteHistory(userId: string, limit: number, before?: Date): Promise<RecentEmote[]>;
   markEmotesSeen(userId: string): Promise<void>;
   // Avatar
   getAvatarConfig(userId: string): Promise<AvatarConfig | undefined>;
@@ -352,6 +353,20 @@ export class DatabaseStorage implements IStorage {
     const rows = await db.select().from(avatarEmotes).where(
       and(eq(avatarEmotes.recipientId, userId), gte(avatarEmotes.createdAt, since)),
     ).orderBy(desc(avatarEmotes.createdAt));
+    return Promise.all(rows.map(async r => ({
+      ...r,
+      senderName: (await this.getUser(r.senderId))?.firstName || 'A friend',
+    })));
+  }
+
+  async getEmoteHistory(userId: string, limit: number, before?: Date): Promise<RecentEmote[]> {
+    // A persistent history of reactions the user has received, regardless of
+    // whether they've been "seen". Ordered newest-first and capped by `limit`,
+    // with an optional `before` cursor (createdAt) for pagination.
+    const conditions = [eq(avatarEmotes.recipientId, userId)];
+    if (before) conditions.push(lt(avatarEmotes.createdAt, before));
+    const rows = await db.select().from(avatarEmotes).where(and(...conditions))
+      .orderBy(desc(avatarEmotes.createdAt)).limit(limit);
     return Promise.all(rows.map(async r => ({
       ...r,
       senderName: (await this.getUser(r.senderId))?.firstName || 'A friend',

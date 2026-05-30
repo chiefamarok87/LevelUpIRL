@@ -142,6 +142,32 @@ async function main(): Promise<void> {
       check("GET emotes returns 200", r.status === 200, `status ${r.status}`);
       check("sent emote appears in recent emotes", found, `list len ${list.length}`);
     }
+
+    // 9. The recipient's persistent reactions history surfaces received emotes,
+    //    even after they've been marked "seen" (unlike the missed-emotes feed).
+    {
+      await api(friend, "POST", "/api/avatar/emotes/seen");
+      const r = await api(friend, "GET", "/api/avatar/emotes/history?limit=10");
+      const list = Array.isArray(r.json) ? r.json : [];
+      const found = list.some((e: any) => e.recipientId === friend && e.senderId === sender && e.emote === OWNED_EMOTE_STYLE);
+      check("GET emotes history returns 200", r.status === 200, `status ${r.status}`);
+      check("history includes received emote after seen", found, `list len ${list.length}`);
+      check("history entry carries senderName", list[0]?.senderName === "Test", `got ${list[0]?.senderName}`);
+    }
+
+    // 10. History pagination caps to the requested limit and supports a `before` cursor.
+    {
+      const r = await api(friend, "GET", "/api/avatar/emotes/history?limit=1");
+      const list = Array.isArray(r.json) ? r.json : [];
+      check("history respects limit param", list.length <= 1, `len ${list.length}`);
+      if (list.length === 1) {
+        const before = list[0].createdAt;
+        const r2 = await api(friend, "GET", `/api/avatar/emotes/history?limit=10&before=${encodeURIComponent(before)}`);
+        const older = Array.isArray(r2.json) ? r2.json : [];
+        const allOlder = older.every((e: any) => new Date(e.createdAt) < new Date(before));
+        check("history before-cursor returns only older rows", allOlder, `len ${older.length}`);
+      }
+    }
   } finally {
     // Clean up our seeded users (cascades to friendships + avatar_emotes + user_items).
     await db.delete(users).where(inArray(users.id, [sender, friend, stranger]));
