@@ -5,8 +5,9 @@ import { useAuth } from "./useAuth";
 import * as guestStorage from "@/lib/guestStorage";
 
 export function useUserData() {
-  const { isAuthenticated, user: backendUser } = useAuth();
+  const { isAuthenticated, user: backendUser, isLoading: authLoading } = useAuth();
   const [guestUser, setGuestUser] = useState<any>(null);
+  const [guestLoaded, setGuestLoaded] = useState(false);
   const [inRecoveryMode, setInRecoveryMode] = useState(false);
 
   const refreshGuestUser = useCallback(() => {
@@ -22,6 +23,7 @@ export function useUserData() {
       const u = guestStorage.getGuestUser();
       setGuestUser(u);
       setInRecoveryMode(u.inRecoveryMode || false);
+      setGuestLoaded(true);
     }
   }, [isAuthenticated]);
 
@@ -49,9 +51,15 @@ export function useUserData() {
 
   const user = isAuthenticated ? backendUser : guestUser;
 
+  // Whether the *real* user data has finished loading. This is keyed off actual
+  // load state (auth query settled, or guest data read from storage) rather than
+  // a fixed timer, so celebration baselines stay correct even on slow networks.
+  const isLoaded = authLoading ? false : isAuthenticated ? !!backendUser : guestLoaded;
+
   return {
     user: user || { totalXP: 0, currentLevel: 1, currentStreak: 0, firstName: 'Guest', inRecoveryMode: false },
     inRecoveryMode: isAuthenticated ? (backendUser as any)?.inRecoveryMode ?? inRecoveryMode : inRecoveryMode,
+    isLoaded,
     checkStreak: checkStreakMutation.mutate,
     refreshGuestUser,
   };

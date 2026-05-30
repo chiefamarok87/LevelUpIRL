@@ -23,8 +23,14 @@ moment silently gets clobbered.
 celebration triggers on Home and PlayerSpace.
 
 ## Initial-load false positives
-Level/level-detection compares against a previous-value ref. On first load the
-level defaults low then jumps to the real value, which would look like a
-level-up. A readiness gate suppresses this, but it is best-effort (time-based);
-a genuine "user data hydrated" signal would be more robust if this ever
-misfires.
+Level/quest detection compares against a previous-value ref. On first load the
+value defaults low then jumps to the real value, which would look like a
+milestone. The readiness gate is now keyed off **actual load state**, not a
+timer: `useUserData` exposes `isLoaded` and `useCompletions` exposes `isLoaded`.
+The effect pattern is "first loaded render only records the baseline (no
+celebration); later genuine increases celebrate." This is robust on slow
+networks (the old 1200ms timer would misfire if data arrived after it).
+
+**How to apply:** any new milestone celebration must gate on the relevant
+`isLoaded` flag and use the baseline-on-first-ready pattern — never a setTimeout
+readiness gate.

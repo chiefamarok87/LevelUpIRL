@@ -68,9 +68,9 @@ export default function PlayerSpace() {
   const { isAuthenticated } = useAuth();
   const today = new Date().toISOString().split("T")[0];
 
-  const { user, inRecoveryMode, checkStreak, refreshGuestUser } = useUserData();
+  const { user, inRecoveryMode, checkStreak, refreshGuestUser, isLoaded } = useUserData();
   const { habits, createHabit } = useHabits();
-  const { completions, completeHabit } = useCompletions(today, refreshGuestUser);
+  const { completions, completeHabit, isLoaded: completionsLoaded } = useCompletions(today, refreshGuestUser);
   const { moods: recentMoods, refresh: refreshRecentMoods } = useRecentMoods();
   const { mood: todayMood, saveMood } = useMood(today, refreshGuestUser, refreshRecentMoods);
   const { reflections: recentReflections, refresh: refreshRecentReflections } = useRecentReflections();
@@ -117,19 +117,20 @@ export default function PlayerSpace() {
 
   useEffect(() => { checkStreak(); }, []);
 
+  // Quest-completion celebration. We wait for the real completions to load, then
+  // the first loaded render only records the baseline (no celebration), so the
+  // initial 0 → N jump on load never fires. Only genuine increases afterwards
+  // celebrate — regardless of how long loading took.
   useEffect(() => {
-    const t = setTimeout(() => {
-      prevCompletedRef.current = completions.length;
-      bigCelebReady.current = true;
-      levelReady.current = true;
-    }, 1200);
-    return () => clearTimeout(t);
-  }, []);
-
-  useEffect(() => {
+    if (!completionsLoaded) return;
     const count = completions.length;
     const total = habits.length;
-    if (bigCelebReady.current && count > prevCompletedRef.current) {
+    if (!bigCelebReady.current) {
+      prevCompletedRef.current = count;
+      bigCelebReady.current = true;
+      return;
+    }
+    if (count > prevCompletedRef.current) {
       const allDone = total > 0 && count >= total;
       const streakNow = user?.currentStreak || 0;
       bigCelebId.current += 1;
@@ -145,27 +146,34 @@ export default function PlayerSpace() {
       });
     }
     prevCompletedRef.current = count;
-  }, [completions.length, habits.length, user?.currentStreak]);
+  }, [completions.length, habits.length, user?.currentStreak, completionsLoaded]);
 
   // Celebrate crossing into a new level — the biggest milestone. This effect
   // is declared AFTER the quest effect so that when a completion triggers both
-  // in the same render, the level-up celebration wins (the bigger reward).
+  // in the same render, the level-up celebration wins (the bigger reward). We
+  // wait for the real user data to load, then the first loaded render only
+  // records the baseline level (no celebration), so the default 1 → real-level
+  // jump on load never fires a false celebration, no matter how long loading takes.
   useEffect(() => {
-    if (user?.currentLevel && user.currentLevel > prevLevelRef.current) {
-      const lvl = user.currentLevel;
-      if (levelReady.current) {
-        bigCelebId.current += 1;
-        setBigCelebration({
-          id: bigCelebId.current,
-          variant: "levelup",
-          level: lvl,
-          message: `Level ${lvl} reached!`,
-          subMessage: `You're now a ${getLevelTitle(lvl)}.`,
-        });
-      }
+    if (!isLoaded) return;
+    const lvl = user?.currentLevel || 1;
+    if (!levelReady.current) {
+      prevLevelRef.current = lvl;
+      levelReady.current = true;
+      return;
+    }
+    if (lvl > prevLevelRef.current) {
+      bigCelebId.current += 1;
+      setBigCelebration({
+        id: bigCelebId.current,
+        variant: "levelup",
+        level: lvl,
+        message: `Level ${lvl} reached!`,
+        subMessage: `You're now a ${getLevelTitle(lvl)}.`,
+      });
       prevLevelRef.current = lvl;
     }
-  }, [user?.currentLevel]);
+  }, [user?.currentLevel, isLoaded]);
 
   const currentStreak = user?.currentStreak || 0;
   const currentLevel = user?.currentLevel || 1;

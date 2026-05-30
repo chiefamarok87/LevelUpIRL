@@ -7,6 +7,7 @@ import * as guestStorage from "@/lib/guestStorage";
 export function useCompletions(date: string, refreshGuestUser?: () => void) {
   const { isAuthenticated } = useAuth();
   const [guestCompletions, setGuestCompletions] = useState<any[]>([]);
+  const [guestLoaded, setGuestLoaded] = useState(false);
 
   // Backend query (only when authenticated)
   const backendQuery = useQuery<any[]>({
@@ -18,6 +19,7 @@ export function useCompletions(date: string, refreshGuestUser?: () => void) {
   useEffect(() => {
     if (!isAuthenticated) {
       setGuestCompletions(guestStorage.getGuestCompletions(date));
+      setGuestLoaded(true);
     }
   }, [isAuthenticated, date]);
 
@@ -61,6 +63,9 @@ export function useCompletions(date: string, refreshGuestUser?: () => void) {
   return {
     completions: isAuthenticated ? (backendQuery.data || []) : guestCompletions,
     isLoading: isAuthenticated ? backendQuery.isLoading : false,
+    // True once the real completions have loaded (backend query settled, or guest
+    // data read from storage). Used to set celebration baselines without a timer.
+    isLoaded: isAuthenticated ? !backendQuery.isLoading : guestLoaded,
     completeHabit: completeMutation.mutate,
   };
 }

@@ -72,9 +72,9 @@ export default function Home() {
   const { isAuthenticated } = useAuth();
   const today = new Date().toISOString().split('T')[0];
 
-  const { user, inRecoveryMode, checkStreak, refreshGuestUser } = useUserData();
+  const { user, inRecoveryMode, checkStreak, refreshGuestUser, isLoaded } = useUserData();
   const { habits, createHabit } = useHabits();
-  const { completions, completeHabit } = useCompletions(today, refreshGuestUser);
+  const { completions, completeHabit, isLoaded: completionsLoaded } = useCompletions(today, refreshGuestUser);
 
   const { moods: recentMoods, refresh: refreshRecentMoods } = useRecentMoods();
   const { mood: todayMood, saveMood } = useMood(today, refreshGuestUser, refreshRecentMoods);
@@ -98,18 +98,20 @@ export default function Home() {
   const levelReady = useRef(false);
   const celebId = useRef(0);
 
+  // Quest-completion celebration. We wait for the real completions to load, then
+  // the first loaded render only records the baseline (no celebration) so the
+  // initial 0 → N jump on load never fires. Only genuine increases afterwards
+  // celebrate — regardless of how long loading took.
   useEffect(() => {
-    const t = setTimeout(() => {
-      celebReady.current = true;
-      levelReady.current = true;
-    }, 1200);
-    return () => clearTimeout(t);
-  }, []);
-
-  useEffect(() => {
+    if (!completionsLoaded) return;
     const count = completions.length;
     const total = habits.length;
-    if (celebReady.current && count > prevCompletedRef.current) {
+    if (!celebReady.current) {
+      prevCompletedRef.current = count;
+      celebReady.current = true;
+      return;
+    }
+    if (count > prevCompletedRef.current) {
       const allDone = total > 0 && count >= total;
       const streakNow = user?.currentStreak || 0;
       celebId.current += 1;
@@ -125,7 +127,7 @@ export default function Home() {
       });
     }
     prevCompletedRef.current = count;
-  }, [completions.length, habits.length, user?.currentStreak]);
+  }, [completions.length, habits.length, user?.currentStreak, completionsLoaded]);
 
   // Completion history for heatmap
   const { data: authHistory = [] } = useQuery<any[]>({
@@ -172,23 +174,30 @@ export default function Home() {
 
   useEffect(() => { checkStreak(); }, []);
 
-  // Track level ups — celebrate crossing into a new level
+  // Track level ups — celebrate crossing into a new level. We wait for the real
+  // user data to load, then the first loaded render only records the baseline
+  // level (no celebration), so the default 1 → real-level jump on load never
+  // fires a false celebration, no matter how long loading takes.
   useEffect(() => {
-    if (user?.currentLevel && user.currentLevel > prevLevelRef.current) {
-      const lvl = user.currentLevel;
-      if (levelReady.current) {
-        celebId.current += 1;
-        setCelebration({
-          id: celebId.current,
-          variant: "levelup",
-          level: lvl,
-          message: `Level ${lvl} reached!`,
-          subMessage: `You're now a ${getLevelTitleHome(lvl)}.`,
-        });
-      }
+    if (!isLoaded) return;
+    const lvl = user?.currentLevel || 1;
+    if (!levelReady.current) {
+      prevLevelRef.current = lvl;
+      levelReady.current = true;
+      return;
+    }
+    if (lvl > prevLevelRef.current) {
+      celebId.current += 1;
+      setCelebration({
+        id: celebId.current,
+        variant: "levelup",
+        level: lvl,
+        message: `Level ${lvl} reached!`,
+        subMessage: `You're now a ${getLevelTitleHome(lvl)}.`,
+      });
       prevLevelRef.current = lvl;
     }
-  }, [user?.currentLevel]);
+  }, [user?.currentLevel, isLoaded]);
 
   const handleCompleteHabit = (id: string) => {
     const habit = habits.find((h: any) => h.id === id);
