@@ -295,6 +295,43 @@ export const COSMETICS: CosmeticItem[] = [
 export const COSMETICS_BY_ID: Record<string, CosmeticItem> =
   Object.fromEntries(COSMETICS.map((it) => [it.id, it]));
 
+/**
+ * Maps legacy V1 cosmetic IDs to their nearest V2 catalog equivalent so existing
+ * users keep a recognizable outfit. Weapons have no V2 slot and are intentionally
+ * dropped. Any unmapped legacy ID simply resolves to nothing (a clothed default).
+ */
+export const LEGACY_EQUIP_MAP: Record<string, string> = {
+  // Helmets → headwear
+  "h-iron": "head-helm-steel", "h-steel": "head-helm-steel",
+  "h-arcane": "head-hood-shadow", "h-crown": "head-crown",
+  // Armor → top
+  "a-vest": "top-tank-black", "a-knight": "top-armor-steel",
+  "a-crystal": "top-armor-steel", "a-phoenix": "top-armor-phoenix",
+  // Capes → back
+  "c-cloak": "back-cape-shadow", "c-hero": "back-cape-hero",
+  "c-shadow": "back-cape-shadow", "c-cosmic": "back-wings",
+  // Shirts → top
+  "s-red": "top-tee-red", "s-blue": "top-tee-blue", "s-green": "top-tee-green",
+  "s-purple": "top-hoodie-purple", "s-black": "top-tank-black",
+  "s-orange": "top-tee-red", "s-teal": "top-long-teal", "s-legend": "top-legend-fit",
+  // Pants → bottom
+  "p-black": "bot-pants-black", "p-blue": "bot-pants-blue", "p-green": "bot-cargo-green",
+  "p-purple": "bot-pants-purple", "p-red": "bot-shorts-red", "p-gold": "bot-gold",
+  // Face (glasses/goggles/earrings) → accessory
+  "fa-glasses-basic": "acc-glasses", "fa-glasses-blue": "acc-glasses",
+  "fa-ear-ruby": "acc-earrings", "fa-goggles-orange": "acc-visor",
+  "fa-goggles-blue": "acc-visor",
+  // Accessories → accessory (nearest jewelry)
+  "ac-band": "acc-chain", "ac-charm": "acc-chain",
+  "ac-dragon": "acc-chain", "ac-ring": "acc-chain",
+};
+
+/** Resolves a stored equip ID (V2 or legacy) to a V2 catalog item, if any. */
+export function resolveCosmetic(id?: string | null): CosmeticItem | undefined {
+  if (!id) return undefined;
+  return COSMETICS_BY_ID[id] || COSMETICS_BY_ID[LEGACY_EQUIP_MAP[id] || ""];
+}
+
 // ── Ownership / unlock rules (shared by client UI and server) ───────────────
 /** True if the user has access to this item (free, purchased, or level-unlocked). */
 export function isItemUnlocked(
@@ -318,6 +355,39 @@ export const EQUIP_SLOTS = [
   "equippedTop", "equippedBottom", "equippedFootwear", "equippedHeadwear",
   "equippedAccessory", "equippedMask", "equippedBack", "equippedEffect", "equippedEmote",
 ] as const;
+
+/** Base (non-equip) body fields the builder may edit. */
+export const EDITABLE_BODY_KEYS = [
+  "avatarName", "bodyType", "height", "skinTone", "hairStyle", "hairColor",
+  "eyeColor", "eyeStyle", "eyebrowStyle", "noseStyle", "mouthStyle", "facialHair",
+] as const;
+
+/** All config keys the client may write (base body + V2 equip slots). Excludes legacy columns. */
+export const EDITABLE_CONFIG_KEYS = [
+  ...EDITABLE_BODY_KEYS,
+  ...EQUIP_SLOTS,
+] as const;
+
+/** Maps each equip slot to the cosmetic layer it accepts. */
+export const SLOT_TO_LAYER: Record<(typeof EQUIP_SLOTS)[number], CosmeticLayer> = {
+  equippedTop: "top",
+  equippedBottom: "bottom",
+  equippedFootwear: "footwear",
+  equippedHeadwear: "headwear",
+  equippedAccessory: "accessory",
+  equippedMask: "mask",
+  equippedBack: "back",
+  equippedEffect: "effect",
+  equippedEmote: "emote",
+};
+
+/** True if the item belongs in the given equip slot (category/slot consistency). */
+export function isItemValidForSlot(
+  item: CosmeticItem,
+  slot: (typeof EQUIP_SLOTS)[number],
+): boolean {
+  return item.category === SLOT_TO_LAYER[slot];
+}
 
 // ── Resolved appearance (what the renderer consumes) ─────────────────────────
 export interface LayerItem {
@@ -369,6 +439,14 @@ export interface AvatarConfigLike {
   equippedBack?: string | null;
   equippedEffect?: string | null;
   equippedEmote?: string | null;
+  // Legacy V1 fields (no longer written; mapped to V2 layers for back-compat).
+  equippedHelmet?: string | null;
+  equippedArmor?: string | null;
+  equippedWeapon?: string | null;
+  equippedCape?: string | null;
+  equippedShirt?: string | null;
+  equippedPants?: string | null;
+  equippedFace?: string | null;
 }
 
 export const DEFAULT_APPEARANCE: AvatarAppearance = {
@@ -395,8 +473,7 @@ export const DEFAULT_APPEARANCE: AvatarAppearance = {
 };
 
 function asLayer(id?: string | null): LayerItem | null {
-  if (!id) return null;
-  const it = COSMETICS_BY_ID[id];
+  const it = resolveCosmetic(id);
   return it ? { style: it.style, color: it.color } : null;
 }
 
@@ -415,15 +492,16 @@ export function resolveAppearance(config?: AvatarConfigLike | null): AvatarAppea
     mouthStyle: config.mouthStyle || "smile",
     facialHair: config.facialHair || "none",
     // Tops/bottoms/footwear fall back to a clothed default so avatars are never empty.
-    top: asLayer(config.equippedTop) || DEFAULT_APPEARANCE.top,
-    bottom: asLayer(config.equippedBottom) || DEFAULT_APPEARANCE.bottom,
+    // Legacy V1 fields (shirt/pants/armor/helmet/cape/face) are mapped in as fallbacks.
+    top: asLayer(config.equippedTop) || asLayer(config.equippedShirt) || asLayer(config.equippedArmor) || DEFAULT_APPEARANCE.top,
+    bottom: asLayer(config.equippedBottom) || asLayer(config.equippedPants) || DEFAULT_APPEARANCE.bottom,
     footwear: asLayer(config.equippedFootwear) || DEFAULT_APPEARANCE.footwear,
-    headwear: asLayer(config.equippedHeadwear),
-    accessory: asLayer(config.equippedAccessory),
+    headwear: asLayer(config.equippedHeadwear) || asLayer(config.equippedHelmet),
+    accessory: asLayer(config.equippedAccessory) || asLayer(config.equippedFace),
     mask: asLayer(config.equippedMask),
-    back: asLayer(config.equippedBack),
+    back: asLayer(config.equippedBack) || asLayer(config.equippedCape),
     effect: asLayer(config.equippedEffect),
-    emote: COSMETICS_BY_ID[config.equippedEmote || ""]?.style || null,
+    emote: resolveCosmetic(config.equippedEmote)?.style || null,
   };
 }
 

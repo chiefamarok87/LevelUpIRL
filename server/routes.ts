@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import { storage, SHOP_ITEMS } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertHabitSchema, insertDailyCompletionSchema, insertMoodSchema, insertReflectionSchema, insertGroupSchema } from "@shared/schema";
-import { COSMETICS_BY_ID, isItemUnlocked, isItemPurchasable, EQUIP_SLOTS } from "@shared/avatarCatalog";
+import { COSMETICS_BY_ID, isItemUnlocked, isItemPurchasable, isItemValidForSlot, EQUIP_SLOTS, EDITABLE_CONFIG_KEYS } from "@shared/avatarCatalog";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -312,11 +312,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (id == null) continue;
         const item = COSMETICS_BY_ID[id];
         if (!item) return res.status(400).json({ message: `Unknown item: ${id}` });
+        if (!isItemValidForSlot(item, slot)) {
+          return res.status(400).json({ message: `${item.name} cannot be equipped in ${slot}` });
+        }
         if (!isItemUnlocked(item, ownedIds, userLevel)) {
           return res.status(403).json({ message: `${item.name} is not unlocked` });
         }
       }
-      res.json(await storage.upsertAvatarConfig(userId, req.body));
+      // Allowlist only V2-editable keys so legacy equip columns (which bypass the
+      // unlock/slot checks above) cannot be written via a side channel.
+      const sanitized: Record<string, unknown> = {};
+      for (const key of EDITABLE_CONFIG_KEYS) {
+        if (key in req.body) sanitized[key] = (req.body as any)[key];
+      }
+      res.json(await storage.upsertAvatarConfig(userId, sanitized));
     } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 

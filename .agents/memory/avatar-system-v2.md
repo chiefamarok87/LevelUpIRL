@@ -22,6 +22,22 @@ equipped slot on config upsert) and `isItemPurchasable` (reject non-coins in buy
 play space's owned-emote list must derive from `/api/avatar/items` + the catalog via the same
 helper — `/api/avatar/config` does NOT return owned items, so deriving from it shows nothing.
 
+## Legacy V1 back-compat (must not regress)
+The schema keeps legacy V1 equip columns (`equippedHelmet/Armor/Weapon/Cape/Shirt/Pants/Face`).
+`resolveAppearance` must read them as fallbacks when the matching V2 field is empty, mapping IDs
+through `LEGACY_EQUIP_MAP` (V1 id → nearest V2 catalog id). Weapons have no V2 slot and are dropped.
+
+**Why:** A review blocked the task because existing users' equipped cosmetics silently fell back
+to bare defaults — they lost their visual identity. The mapping preserves a recognizable outfit.
+
+**How to apply:** Never delete the legacy columns or the map without a real data migration. When
+adding a V2 layer, also handle any legacy field that should feed it.
+
+## Slot/category consistency
+Equipping is validated server-side two ways: `isItemUnlocked` (access) AND `isItemValidForSlot`
+(the item's `category` must equal `SLOT_TO_LAYER[slot]`). Without the second check, an unlocked
+emote ID could be written into `equippedTop`, producing invalid/garbled render state.
+
 ## Other durable decisions
 - Currency: DB column / API field stays `gold`; UI copy says "Level Coins". Do not rename.
 - Rarity tiers are exactly five: common, uncommon, rare, epic, legendary (keep `RARITY_ORDER`,
