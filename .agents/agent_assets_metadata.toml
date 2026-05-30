@@ -1,0 +1,56 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "OlHavRWofcYvi6Zr876oq"
+uri = "file://attached_assets/generated_images/rachel_hero.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "qvK7C6YwppIUVzHIsM7PL"
+uri = "file://attached_assets/generated_images/rachel_portrait.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "QgoYhgt-v4N6Wx_FR7F4t"
+uri = "file://attached_assets/generated_images/transform_1.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "w9_JECQ1VMoFlpCqbRWl7"
+uri = "file://attached_assets/generated_images/transform_2.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "JzldvpZT4QE7YQhTkO8vW"
+uri = "file://attached_assets/generated_images/transform_3.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "qsN8BR102xRxFXhAQgJV9"
+uri = "file://attached_assets/generated_images/client_1.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "J7sbi-lsYZUjtuCKtGGzD"
+uri = "file://attached_assets/generated_images/client_2.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "-V4BHsEYg5rIPbsM1lSfs"
+uri = "file://attached_assets/generated_images/client_3.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "pJgl8uf3b9dkIginHKnLb"
+uri = "file://attached_assets/generated_images/client_4.png"
+type = "image"
+title = "generated_image"

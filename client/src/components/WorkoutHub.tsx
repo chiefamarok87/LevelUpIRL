@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Dumbbell, Check, ChevronRight, HeartPulse } from "lucide-react";
+import { Link } from "wouter";
+import { Dumbbell, Check, ChevronRight, HeartPulse, Sparkles, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -82,6 +83,24 @@ export default function WorkoutHub({ onReward }: { onReward?: (xp: number, categ
   return (
     <div className="space-y-4" data-testid="widget-workout-body">
       <p className="text-sm text-muted-foreground">Quick routines built for gamers. Complete one to earn XP.</p>
+
+      {/* Coaching entry point */}
+      <Link href="/fitness">
+        <button
+          type="button"
+          className="flex w-full items-center gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-left hover-elevate"
+          data-testid="button-meet-coach"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/15">
+            <Sparkles className="h-4 w-4 text-primary" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Meet your coach: Rachel Jones</p>
+            <p className="text-xs text-muted-foreground">1:1 coaching, programs & real transformations</p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+      </Link>
 
       <div className="space-y-2">
         {ROUTINES.map((r) => {

@@ -11,6 +11,7 @@ import SpaceView from "@/pages/SpaceView";
 import Social from "@/pages/Social";
 import AvatarPage from "@/pages/Avatar";
 import Settings from "@/pages/Settings";
+import Fitness from "@/pages/Fitness";
 import NotFound from "@/pages/not-found";
 import { ReducedMotionProvider } from "@/hooks/use-reduced-motion";
 
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/classic"     component={Home} />
       <Route path="/social"      component={Social} />
       <Route path="/avatar"      component={AvatarPage} />
+      <Route path="/fitness"     component={Fitness} />
       <Route path="/settings"    component={Settings} />
       <Route path="/about"       component={Landing} />
       <Route component={NotFound} />
