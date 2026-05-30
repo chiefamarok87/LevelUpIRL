@@ -2,3 +2,4 @@
 - [react-grid-layout v2 legacy entry](react-grid-layout-v2.md) — installed RGL is v2; import from `react-grid-layout/legacy` to get v1-style WidthProvider API.
 - [Player Space avatar banner](player-space-avatar-banner.md) — avatar is a top hero banner, NOT a grid widget; keep it out of WIDGETS/DEFAULT_LAYOUTS.
 - [Testing OIDC-guarded routes](replit-oidc-route-testing.md) — inject req.user via header before registerRoutes to test real routes without the OIDC login flow.
+- [Celebration overlay variants](celebration-overlay.md) — CelebrationOverlay has quest/all/levelup variants; level-up detection uses a 1200ms readiness gate to avoid false fires on user-data load.

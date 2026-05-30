@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles, Trophy } from "lucide-react";
+import { Sparkles, Trophy, ChevronsUp } from "lucide-react";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { type AvatarAppearance } from "@shared/avatarCatalog";
 
 interface CelebrationOverlayProps {
-  variant: "quest" | "all";
+  variant: "quest" | "all" | "levelup";
   message: string;
   subMessage?: string;
+  level?: number;
   avatarAppearance?: AvatarAppearance | null;
   onDone: () => void;
 }
@@ -37,29 +38,44 @@ const CONFETTI_COLORS = [
   "hsl(var(--primary))",
 ];
 
+// A warmer, golden palette so the level-up moment reads differently
+// from the quest-completion confetti.
+const LEVELUP_COLORS = [
+  "hsl(45 95% 55%)",
+  "hsl(38 92% 50%)",
+  "hsl(51 100% 60%)",
+  "hsl(var(--chart-4))",
+  "hsl(var(--primary))",
+];
+
 export default function CelebrationOverlay({
   variant,
   message,
   subMessage,
+  level,
   avatarAppearance,
   onDone,
 }: CelebrationOverlayProps) {
   const isAll = variant === "all";
+  const isLevelUp = variant === "levelup";
+  const isCentered = isAll || isLevelUp;
   const reducedMotion = usePrefersReducedMotion();
-  const duration = isAll ? 3800 : 2600;
+  const duration = isLevelUp ? 4200 : isAll ? 3800 : 2600;
 
   const pieces = useMemo(() => {
-    const n = isAll ? 80 : 34;
+    const n = isLevelUp ? 110 : isAll ? 80 : 34;
+    const palette = isLevelUp ? LEVELUP_COLORS : CONFETTI_COLORS;
+    const spread = isCentered ? 0.7 : 0.3;
     return Array.from({ length: n }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
-      delay: Math.random() * (isAll ? 0.7 : 0.3),
+      delay: Math.random() * spread,
       dur: 1.8 + Math.random() * 1.6,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      color: palette[i % palette.length],
       size: 6 + Math.random() * 8,
       rounded: Math.random() > 0.5,
     }));
-  }, [isAll]);
+  }, [isAll, isLevelUp, isCentered]);
 
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -90,7 +106,64 @@ export default function CelebrationOverlay({
           />
         ))}
 
-      {isAll ? (
+      {isLevelUp ? (
+        // The biggest moment: a golden, radiant level-up burst
+        <div
+          className="absolute left-1/2 top-[30%] -translate-x-1/2 -translate-y-1/2 w-[min(92vw,380px)] text-center"
+          data-testid="celebration-levelup"
+          style={{
+            animation: reducedMotion
+              ? "celebrate-fade-in 0.3s ease-out both"
+              : "celebrate-pop-in 0.6s cubic-bezier(.2,.8,.2,1) both",
+          }}
+        >
+          <div className="relative rounded-2xl border-2 border-[hsl(45_92%_55%/0.6)] bg-background/95 backdrop-blur-sm shadow-2xl px-7 py-7 flex flex-col items-center gap-3 overflow-hidden">
+            <div className="relative flex items-center justify-center">
+              {!reducedMotion && <span className="celebrate-rays" />}
+              {!reducedMotion && <span className="celebrate-ring celebrate-ring-gold" />}
+              {avatarAppearance ? (
+                <AvatarDisplay
+                  appearance={{
+                    ...avatarAppearance,
+                    emote: reducedMotion ? null : "powup",
+                  }}
+                  size="md"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-[hsl(45_92%_55%/0.18)] flex items-center justify-center">
+                  <ChevronsUp className="w-10 h-10 text-[hsl(45_92%_45%)]" />
+                </div>
+              )}
+            </div>
+
+            {level != null && (
+              <div
+                className="celebrate-levelup-badge inline-flex items-center gap-1.5 rounded-full bg-[hsl(45_92%_55%/0.18)] px-4 py-1 text-[hsl(38_92%_42%)] dark:text-[hsl(48_96%_62%)]"
+                data-testid="badge-levelup"
+              >
+                <ChevronsUp className="w-4 h-4" />
+                <span className="font-display font-bold tracking-wide text-sm uppercase">
+                  Level Up
+                </span>
+              </div>
+            )}
+
+            <div>
+              <p
+                className="font-display font-extrabold text-2xl leading-tight"
+                data-testid="text-celebration-message"
+              >
+                {message}
+              </p>
+              {subMessage && (
+                <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                  {subMessage}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : isAll ? (
         // Big, centered moment for clearing every quest
         <div
           className="absolute left-1/2 top-[28%] -translate-x-1/2 -translate-y-1/2 w-[min(92vw,360px)] text-center"

@@ -543,11 +543,42 @@
   animation: celebrate-ring-anim 1.1s ease-out 0.1s forwards;
 }
 
+/* ── Level-up: a bigger, golden moment ───────────────────────── */
+@keyframes celebrate-rays-anim {
+  0%   { transform: translate(-50%, -50%) scale(0.4) rotate(0deg);  opacity: 0; }
+  25%  { opacity: 0.5; }
+  100% { transform: translate(-50%, -50%) scale(1.7) rotate(80deg); opacity: 0; }
+}
+.celebrate-rays {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 320px; height: 320px;
+  border-radius: 9999px;
+  background: repeating-conic-gradient(
+    from 0deg,
+    hsl(45 95% 55% / 0.55) 0deg 7deg,
+    transparent 7deg 22deg
+  );
+  transform: translate(-50%, -50%);
+  animation: celebrate-rays-anim 1.5s ease-out 0.05s forwards;
+  pointer-events: none;
+}
+.celebrate-ring-gold { border-color: hsl(45 95% 55% / 0.8); }
+@keyframes celebrate-levelup-badge {
+  0%   { transform: scale(0); opacity: 0; }
+  60%  { transform: scale(1.2); opacity: 1; }
+  80%  { transform: scale(0.95); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.celebrate-levelup-badge { animation: celebrate-levelup-badge 0.7s cubic-bezier(.2,.8,.2,1) 0.15s both; }
+
 /* ── Reduced motion: calm the celebration + companion emotes ───── */
 @media (prefers-reduced-motion: reduce) {
   /* Celebration: drop confetti/scale/ring; the component also swaps to a
      gentle fade, but gate the keyframes here as a belt-and-suspenders. */
   .celebrate-ring { animation: none; opacity: 0; }
+  .celebrate-rays { animation: none; opacity: 0; }
+  .celebrate-levelup-badge { animation: none; }
   [style*="celebrate-confetti-fall"] { display: none !important; }
 
   /* Companion emotes: freeze the looping animations at their resting frame. */

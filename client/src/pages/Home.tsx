@@ -85,19 +85,24 @@ export default function Home() {
   const [showRecap, setShowRecap] = useState(false);
   const prevLevelRef = useRef<number>(user?.currentLevel || 1);
 
-  // ── Quest completion celebration ──────────────────────────────
+  // ── Quest completion + level-up celebration ───────────────────
   const [celebration, setCelebration] = useState<{
     id: number;
-    variant: "quest" | "all";
+    variant: "quest" | "all" | "levelup";
     message: string;
     subMessage?: string;
+    level?: number;
   } | null>(null);
   const prevCompletedRef = useRef<number>(completions.length);
   const celebReady = useRef(false);
+  const levelReady = useRef(false);
   const celebId = useRef(0);
 
   useEffect(() => {
-    const t = setTimeout(() => { celebReady.current = true; }, 1200);
+    const t = setTimeout(() => {
+      celebReady.current = true;
+      levelReady.current = true;
+    }, 1200);
     return () => clearTimeout(t);
   }, []);
 
@@ -161,10 +166,21 @@ export default function Home() {
 
   useEffect(() => { checkStreak(); }, []);
 
-  // Track level ups
+  // Track level ups — celebrate crossing into a new level
   useEffect(() => {
     if (user?.currentLevel && user.currentLevel > prevLevelRef.current) {
-      prevLevelRef.current = user.currentLevel;
+      const lvl = user.currentLevel;
+      if (levelReady.current) {
+        celebId.current += 1;
+        setCelebration({
+          id: celebId.current,
+          variant: "levelup",
+          level: lvl,
+          message: `Level ${lvl} reached!`,
+          subMessage: `You're now a ${getLevelTitleHome(lvl)}.`,
+        });
+      }
+      prevLevelRef.current = lvl;
     }
   }, [user?.currentLevel]);
 
@@ -217,6 +233,7 @@ export default function Home() {
           variant={celebration.variant}
           message={celebration.message}
           subMessage={celebration.subMessage}
+          level={celebration.level}
           avatarAppearance={avatarAppearance}
           onDone={() => setCelebration(null)}
         />

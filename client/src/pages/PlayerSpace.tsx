@@ -82,16 +82,19 @@ export default function PlayerSpace() {
   const [celebrations, setCelebrations] = useState<Celebration[]>([]);
   const celebrationId = useRef(0);
 
-  // Prominent quest-completion celebration (confetti + companion victory)
+  // Prominent quest-completion + level-up celebration (confetti + companion)
   const [bigCelebration, setBigCelebration] = useState<{
     id: number;
-    variant: "quest" | "all";
+    variant: "quest" | "all" | "levelup";
     message: string;
     subMessage?: string;
+    level?: number;
   } | null>(null);
   const prevCompletedRef = useRef(0);
   const bigCelebReady = useRef(false);
   const bigCelebId = useRef(0);
+  const prevLevelRef = useRef<number>(user?.currentLevel || 1);
+  const levelReady = useRef(false);
 
   const { data: authAvatar } = useQuery<any>({ queryKey: ["/api/avatar/config"], enabled: isAuthenticated });
   const guestAvatar = !isAuthenticated ? guestStorage.getGuestAvatarConfig() : null;
@@ -118,6 +121,7 @@ export default function PlayerSpace() {
     const t = setTimeout(() => {
       prevCompletedRef.current = completions.length;
       bigCelebReady.current = true;
+      levelReady.current = true;
     }, 1200);
     return () => clearTimeout(t);
   }, []);
@@ -142,6 +146,26 @@ export default function PlayerSpace() {
     }
     prevCompletedRef.current = count;
   }, [completions.length, habits.length, user?.currentStreak]);
+
+  // Celebrate crossing into a new level — the biggest milestone. This effect
+  // is declared AFTER the quest effect so that when a completion triggers both
+  // in the same render, the level-up celebration wins (the bigger reward).
+  useEffect(() => {
+    if (user?.currentLevel && user.currentLevel > prevLevelRef.current) {
+      const lvl = user.currentLevel;
+      if (levelReady.current) {
+        bigCelebId.current += 1;
+        setBigCelebration({
+          id: bigCelebId.current,
+          variant: "levelup",
+          level: lvl,
+          message: `Level ${lvl} reached!`,
+          subMessage: `You're now a ${getLevelTitle(lvl)}.`,
+        });
+      }
+      prevLevelRef.current = lvl;
+    }
+  }, [user?.currentLevel]);
 
   const currentStreak = user?.currentStreak || 0;
   const currentLevel = user?.currentLevel || 1;
@@ -220,6 +244,7 @@ export default function PlayerSpace() {
           variant={bigCelebration.variant}
           message={bigCelebration.message}
           subMessage={bigCelebration.subMessage}
+          level={bigCelebration.level}
           avatarAppearance={avatarAppearance}
           onDone={() => setBigCelebration(null)}
         />
