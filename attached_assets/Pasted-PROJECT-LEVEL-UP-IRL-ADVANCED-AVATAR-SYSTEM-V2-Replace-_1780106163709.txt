@@ -1,0 +1,279 @@
+PROJECT: LEVEL UP IRL – ADVANCED AVATAR SYSTEM V2
+
+Replace the current avatar system completely. The current avatar appears blocky and LEGO-like. I want a customizable humanoid avatar system that feels similar to modern gaming avatars while remaining original and copyright-safe.
+
+GOALS
+
+* Humanoid character style
+* Cartoon-realistic proportions
+* Mobile-friendly
+* Web-friendly
+* Future multiplayer compatible
+* Future AI companion compatible
+* Highly customizable
+* Reward-based cosmetic unlocks
+* Modular asset system
+
+TECHNICAL REQUIREMENTS
+
+Build the avatar using a layered component architecture.
+
+Avatar Layers:
+
+1. Body Layer
+2. Skin Layer
+3. Hair Layer
+4. Face Layer
+5. Facial Hair Layer
+6. Top Clothing Layer
+7. Bottom Clothing Layer
+8. Footwear Layer
+9. Accessory Layer
+10. Headwear Layer
+11. Back Item Layer
+12. Effects Layer
+13. Emote Layer
+
+Each layer must be independently swappable.
+
+Store all avatar assets in a database-driven JSON structure.
+
+Example:
+
+{
+“id”: “hoodie_black”,
+“name”: “Black Hoodie”,
+“category”: “top”,
+“rarity”: “common”,
+“unlockMethod”: “level”,
+“requiredLevel”: 10,
+“assetPath”: “/assets/clothing/hoodie_black.png”
+}
+
+AVATAR CUSTOMIZATION
+
+BODY TYPES
+
+* Slim
+* Average
+* Athletic
+* Heavyset
+* Muscular
+
+HEIGHT OPTIONS
+
+* Short
+* Medium
+* Tall
+
+SKIN TONES
+
+Minimum 24 skin tone options.
+
+HAIR SYSTEM
+
+Minimum 50 hairstyles.
+
+Categories:
+
+* Buzz Cut
+* Fade
+* Afro
+* Curly
+* Waves
+* Braids
+* Cornrows
+* Dreadlocks
+* Mohawk
+* Long Straight
+* Ponytail
+* Bun
+
+Hair Color Picker:
+
+* Black
+* Brown
+* Blonde
+* Red
+* White
+* Gray
+* Blue
+* Green
+* Purple
+* Pink
+
+FACE SYSTEM
+
+Eyes:
+30+ styles
+
+Eyebrows:
+20+ styles
+
+Noses:
+20+ styles
+
+Mouths:
+20+ styles
+
+FACIAL HAIR
+
+* Clean Shaven
+* Mustache
+* Goatee
+* Beard
+* Full Beard
+
+ACCESSORIES
+
+Glasses
+Sunglasses
+Visors
+Headphones
+Beanies
+Caps
+Hoods
+Crowns
+Masks
+Bandanas
+Earrings
+Chains
+Bracelets
+
+MASK SYSTEM
+
+Create cosmetic masks inspired by gaming archetypes but NOT copyrighted characters.
+
+Examples:
+
+* Cyber Ninja Mask
+* Shadow Operative Mask
+* Galactic Ranger Helmet
+* Arcane Mage Hood
+* Rogue Assassin Mask
+* Wasteland Survivor Mask
+
+CLOTHING SYSTEM
+
+Create a cosmetic inventory system.
+
+Categories:
+
+* Casual
+* Athletic
+* Tactical
+* Sci-Fi
+* Fantasy
+* Streetwear
+
+RARITY SYSTEM
+
+Common
+Uncommon
+Rare
+Epic
+Legendary
+
+UNLOCK SYSTEM
+
+Players earn cosmetics using:
+
+* Daily check-ins
+* XP
+* Streaks
+* Quests
+* Achievements
+* Community participation
+
+No pay-to-win mechanics.
+
+SOFT CURRENCY
+
+Create “Level Coins”.
+
+Users earn:
+
+Workout = +50
+Meditation = +25
+Drink Water = +10
+Savings Goal = +100
+Daily Login = +5
+
+Use Level Coins to purchase cosmetics.
+
+EMOTE SYSTEM
+
+Include:
+
+* Wave
+* Flex
+* Dance
+* Push-Up
+* Celebrate
+* Meditation
+* High Five
+* Victory Pose
+
+AI COMPANION SUPPORT
+
+Avatar must support future AI companion integration.
+
+Companion should be able to:
+
+* Follow player
+* Display emotions
+* Celebrate achievements
+* Deliver quests
+* Provide encouragement
+
+COMMUNITY HUB PREPARATION
+
+Design avatar architecture for future multiplayer spaces:
+
+Town Square
+Fitness Arena
+Quest Hall
+Savings Bank
+Mini-Game Zone
+
+DATABASE TABLES REQUIRED
+
+users
+avatars
+avatar_inventory
+avatar_equipped_items
+cosmetics
+achievements
+user_currency
+emotes
+
+UI REQUIREMENTS
+
+Create modern gaming-style customization UI:
+
+* Live avatar preview
+* Rotate avatar
+* Zoom avatar
+* Save outfit
+* Randomize outfit
+* Filter cosmetics by category
+* Filter cosmetics by rarity
+* Search cosmetics
+
+DESIGN DIRECTION
+
+The avatar should feel like a mix of:
+
+* Modern RPG character creators
+* Life simulation games
+* MMO avatars
+* Social gaming platforms
+
+Avoid:
+
+* LEGO style
+* Blocky style
+* Minecraft style
+* Bitmoji style
+
+Avatar should be expressive, friendly, and motivational.
