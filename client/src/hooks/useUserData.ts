@@ -56,10 +56,19 @@ export function useUserData() {
   // a fixed timer, so celebration baselines stay correct even on slow networks.
   const isLoaded = authLoading ? false : isAuthenticated ? !!backendUser : guestLoaded;
 
+  // Stable key for the *currently active* identity. Flips when a guest logs in
+  // or an authenticated user logs out to guest, even without a page reload. The
+  // celebration logic uses this to re-sync its baseline silently on a swap
+  // instead of mistaking the new identity's progress for a fresh milestone.
+  const identityKey = isAuthenticated
+    ? `auth:${(backendUser as any)?.id ?? ''}`
+    : 'guest';
+
   return {
     user: user || { totalXP: 0, currentLevel: 1, currentStreak: 0, firstName: 'Guest', inRecoveryMode: false },
     inRecoveryMode: isAuthenticated ? (backendUser as any)?.inRecoveryMode ?? inRecoveryMode : inRecoveryMode,
     isLoaded,
+    identityKey,
     checkStreak: checkStreakMutation.mutate,
     refreshGuestUser,
   };

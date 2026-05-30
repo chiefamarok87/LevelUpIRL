@@ -27,6 +27,13 @@ export interface CelebrationEvent {
 export interface MilestoneBaseline {
   /** Becomes true once the first loaded pass has recorded the baseline. */
   ready: boolean;
+  /**
+   * Identity the baseline belongs to (e.g. `auth:<id>` or `guest`). When the
+   * signed-in identity changes without a page reload — a guest logging in, or a
+   * user logging out to guest — the baseline must re-sync silently to the new
+   * identity instead of treating the data swap as a milestone.
+   */
+  identity?: string;
   prevLevel: number;
   prevCompleted: number;
 }
@@ -35,6 +42,8 @@ export interface MilestoneBaseline {
 export interface MilestoneSnapshot {
   /** True once both user data and today's completions have loaded. */
   loaded: boolean;
+  /** Identity that owns the current snapshot (`auth:<id>` or `guest`). */
+  identity?: string;
   level: number;
   completedCount: number;
   totalHabits: number;
@@ -46,8 +55,9 @@ export interface MilestoneSnapshot {
 export function initialBaseline(
   level: number,
   completedCount: number,
+  identity?: string,
 ): MilestoneBaseline {
-  return { ready: false, prevLevel: level, prevCompleted: completedCount };
+  return { ready: false, identity, prevLevel: level, prevCompleted: completedCount };
 }
 
 export function questSubMessage(allDone: boolean, streak: number): string {
@@ -68,12 +78,16 @@ export function evaluateMilestone(
     return { baseline, celebration: null };
   }
 
-  // (2) First loaded pass only records the baseline — never celebrates the
-  // initial default → real-value jump.
-  if (!baseline.ready) {
+  // (2) Record (or re-record) the baseline silently — never celebrating — when
+  // either this is the first loaded pass (the default → real-value jump on load)
+  // or the signed-in identity has changed without a reload (guest ↔ account).
+  // Re-syncing on an identity swap stops a level-12 account login from looking
+  // like a "Level 12 reached!" milestone to a guest who was at level 1.
+  if (!baseline.ready || baseline.identity !== snap.identity) {
     return {
       baseline: {
         ready: true,
+        identity: snap.identity,
         prevLevel: snap.level,
         prevCompleted: snap.completedCount,
       },
@@ -85,6 +99,7 @@ export function evaluateMilestone(
   const questAdvanced = snap.completedCount > baseline.prevCompleted;
   const nextBaseline: MilestoneBaseline = {
     ready: true,
+    identity: snap.identity,
     prevLevel: snap.level,
     prevCompleted: snap.completedCount,
   };

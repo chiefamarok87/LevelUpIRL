@@ -69,7 +69,7 @@ export default function PlayerSpace() {
   const { isAuthenticated } = useAuth();
   const today = new Date().toISOString().split("T")[0];
 
-  const { user, inRecoveryMode, checkStreak, refreshGuestUser, isLoaded } = useUserData();
+  const { user, inRecoveryMode, checkStreak, refreshGuestUser, isLoaded, identityKey } = useUserData();
   const { habits, createHabit } = useHabits();
   const { completions, completeHabit, isLoaded: completionsLoaded } = useCompletions(today, refreshGuestUser);
   const { moods: recentMoods, refresh: refreshRecentMoods } = useRecentMoods();
@@ -96,7 +96,7 @@ export default function PlayerSpace() {
     level?: number;
   } | null>(null);
   const milestoneRef = useRef<MilestoneBaseline>(
-    initialBaseline(user?.currentLevel || 1, 0),
+    initialBaseline(user?.currentLevel || 1, 0, identityKey),
   );
   const bigCelebId = useRef(0);
 
@@ -127,6 +127,7 @@ export default function PlayerSpace() {
     const lvl = user?.currentLevel || 1;
     const { baseline, celebration: next } = evaluateMilestone(milestoneRef.current, {
       loaded: isLoaded && completionsLoaded,
+      identity: identityKey,
       level: lvl,
       completedCount: completions.length,
       totalHabits: habits.length,
@@ -145,6 +146,7 @@ export default function PlayerSpace() {
     user?.currentStreak,
     isLoaded,
     completionsLoaded,
+    identityKey,
   ]);
 
   const currentStreak = user?.currentStreak || 0;

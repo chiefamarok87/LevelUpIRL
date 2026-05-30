@@ -73,7 +73,7 @@ export default function Home() {
   const { isAuthenticated } = useAuth();
   const today = new Date().toISOString().split('T')[0];
 
-  const { user, inRecoveryMode, checkStreak, refreshGuestUser, isLoaded } = useUserData();
+  const { user, inRecoveryMode, checkStreak, refreshGuestUser, isLoaded, identityKey } = useUserData();
   const { habits, createHabit } = useHabits();
   const { completions, completeHabit, isLoaded: completionsLoaded } = useCompletions(today, refreshGuestUser);
 
@@ -98,7 +98,7 @@ export default function Home() {
     level?: number;
   } | null>(null);
   const milestoneRef = useRef<MilestoneBaseline>(
-    initialBaseline(user?.currentLevel || 1, completions.length),
+    initialBaseline(user?.currentLevel || 1, completions.length, identityKey),
   );
   const celebId = useRef(0);
 
@@ -153,6 +153,7 @@ export default function Home() {
     const lvl = user?.currentLevel || 1;
     const { baseline, celebration: next } = evaluateMilestone(milestoneRef.current, {
       loaded: isLoaded && completionsLoaded,
+      identity: identityKey,
       level: lvl,
       completedCount: completions.length,
       totalHabits: habits.length,
@@ -171,6 +172,7 @@ export default function Home() {
     user?.currentStreak,
     isLoaded,
     completionsLoaded,
+    identityKey,
   ]);
 
   const handleCompleteHabit = (id: string) => {
