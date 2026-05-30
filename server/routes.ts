@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import { storage, SHOP_ITEMS } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertHabitSchema, insertDailyCompletionSchema, insertMoodSchema, insertReflectionSchema, insertGroupSchema, playerSpace } from "@shared/schema";
-import { COSMETICS_BY_ID, isItemUnlocked, isItemPurchasable, isItemValidForSlot, EQUIP_SLOTS, EDITABLE_CONFIG_KEYS } from "@shared/avatarCatalog";
+import { COSMETICS, COSMETICS_BY_ID, isItemUnlocked, isItemPurchasable, isItemValidForSlot, EQUIP_SLOTS, EDITABLE_CONFIG_KEYS } from "@shared/avatarCatalog";
 import { BACKGROUNDS_BY_ID, THEMES_BY_ID, DECORATIONS_BY_ID, WIDGET_IDS, isUnlocked as isPsUnlocked, isValidHslTriplet, defaultPlayerSpace } from "@shared/playerSpaceCatalog";
 
 type PlayerSpaceInsert = typeof playerSpace.$inferInsert;
@@ -446,6 +446,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       res.json(result.filter(Boolean));
     } catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  // ── Avatar emotes (react at friends in the play space) ───────────────────
+  app.get('/api/avatar/emotes', isAuthenticated, async (req: any, res) => {
+    try { res.json(await storage.getRecentEmotes(req.user.claims.sub)); }
+    catch (e) { res.status(500).json({ message: "Failed" }); }
+  });
+
+  app.post('/api/avatar/emote', isAuthenticated, async (req: any, res) => {
+    try {
+      const senderId = req.user.claims.sub;
+      const { recipientId, emote } = req.body ?? {};
+      if (typeof recipientId !== 'string' || typeof emote !== 'string') {
+        return res.status(400).json({ message: "recipientId and emote are required" });
+      }
+      if (recipientId === senderId) return res.status(400).json({ message: "You can't emote at yourself" });
+
+      // The emote must be a real emote cosmetic and unlocked for the sender.
+      const item = COSMETICS.find(c => c.category === 'emote' && c.style === emote);
+      if (!item) return res.status(400).json({ message: "Unknown emote" });
+
+      const [user, owned, friendships] = await Promise.all([
+        storage.getUser(senderId),
+        storage.getUserItems(senderId),
+        storage.getFriendships(senderId),
+      ]);
+      if (!isItemUnlocked(item, owned.map(i => i.itemId), user?.currentLevel ?? 1)) {
+        return res.status(403).json({ message: `${item.name} is not unlocked` });
+      }
+      const isFriend = friendships.some((f: any) =>
+        f.status === 'accepted' && (f.senderId === recipientId || f.receiverId === recipientId),
+      );
+      if (!isFriend) return res.status(403).json({ message: "You can only emote at friends" });
+
+      res.json(await storage.sendEmote(senderId, recipientId, emote));
+    } catch (e: any) { res.status(400).json({ message: e.message || "Failed" }); }
   });
 
   // ── Player Space ────────────────────────────────────────────────────────

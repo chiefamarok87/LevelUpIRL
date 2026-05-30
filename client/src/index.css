@@ -484,6 +484,15 @@
   75%     { transform: scale(1.08) rotate(-2deg); filter: brightness(1.18); }
 }
 
+@keyframes emote-reaction-float {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.8); }
+  15%  { opacity: 1; transform: translateX(-50%) translateY(-2px) scale(1.05); }
+  30%  { transform: translateX(-50%) translateY(-6px) scale(1); }
+  80%  { opacity: 1; transform: translateX(-50%) translateY(-26px) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-40px) scale(0.95); }
+}
+.emote-reaction { animation: emote-reaction-float 3.8s ease-out forwards; }
+
 .emote-wave      { animation: emote-wave-anim      1.2s ease-in-out infinite; }
 .emote-dance     { animation: emote-dance-anim      0.8s ease-in-out infinite; }
 .emote-celebrate { animation: emote-celebrate-anim  0.7s ease-in-out infinite; }

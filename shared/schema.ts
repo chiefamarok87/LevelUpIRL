@@ -138,6 +138,20 @@ export const messages = pgTable("messages", {
 });
 export type Message = typeof messages.$inferSelect;
 
+// Emotes sent at a friend's avatar in the Social play space. Ephemeral by nature
+// (only the most recent ones are surfaced), but persisted so friends can see
+// reactions they receive while away via polling.
+export const avatarEmotes = pgTable("avatar_emotes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  senderId: varchar("sender_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  recipientId: varchar("recipient_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  emote: varchar("emote").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("IDX_avatar_emotes_recipient").on(table.recipientId, table.createdAt),
+]);
+export type AvatarEmote = typeof avatarEmotes.$inferSelect;
+
 // ── Avatar System ──────────────────────────────────────────────────────────────
 
 export const avatarConfig = pgTable("avatar_config", {

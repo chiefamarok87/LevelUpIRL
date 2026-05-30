@@ -1,17 +1,22 @@
 import {
   users, habits, dailyCompletions, moods, reflections,
-  friendships, groups, groupMembers, messages,
+  friendships, groups, groupMembers, messages, avatarEmotes,
   avatarConfig, shopItems, userItems, playerSpace, spaceLikes,
   type User, type UpsertUser, type Habit, type InsertHabit,
   type DailyCompletion, type InsertDailyCompletion,
   type Mood, type InsertMood, type Reflection, type InsertReflection,
   type Friendship, type Group, type InsertGroup, type GroupMember, type Message,
   type AvatarConfig, type InsertAvatarConfig, type ShopItem, type UserItem,
-  type PlayerSpace, type InsertPlayerSpace,
+  type PlayerSpace, type InsertPlayerSpace, type AvatarEmote,
 } from "@shared/schema";
 import { COSMETICS } from "@shared/avatarCatalog";
 import { db } from "./db";
-import { eq, and, gte, desc, or, ilike, ne, sql } from "drizzle-orm";
+import { eq, and, gte, desc, or, ilike, ne, sql, inArray } from "drizzle-orm";
+
+export type RecentEmote = AvatarEmote & { senderName: string };
+
+// Only emotes from the last 30s are surfaced as live reactions in the play space.
+export const EMOTE_WINDOW_MS = 30_000;
 
 // ── Shop items seed data (derived from the shared catalog) ─────────────────────
 export const SHOP_ITEMS: ShopItem[] = COSMETICS;
@@ -62,6 +67,8 @@ export interface IStorage {
   sendDMMessage(senderId: string, recipientId: string, content: string): Promise<Message>;
   getGroupMessages(groupId: string): Promise<(Message & { senderName: string })[]>;
   sendGroupMessage(senderId: string, groupId: string, content: string): Promise<Message>;
+  sendEmote(senderId: string, recipientId: string, emote: string): Promise<AvatarEmote>;
+  getRecentEmotes(userId: string): Promise<RecentEmote[]>;
   // Avatar
   getAvatarConfig(userId: string): Promise<AvatarConfig | undefined>;
   upsertAvatarConfig(userId: string, config: Partial<InsertAvatarConfig>): Promise<AvatarConfig>;
@@ -290,6 +297,29 @@ export class DatabaseStorage implements IStorage {
   async sendGroupMessage(senderId: string, groupId: string, content: string): Promise<Message> {
     const [m] = await db.insert(messages).values({ senderId, groupId, content }).returning();
     return m;
+  }
+
+  async sendEmote(senderId: string, recipientId: string, emote: string): Promise<AvatarEmote> {
+    const [e] = await db.insert(avatarEmotes).values({ senderId, recipientId, emote }).returning();
+    return e;
+  }
+
+  async getRecentEmotes(userId: string): Promise<RecentEmote[]> {
+    // The play space shows the current user plus their accepted friends, so the
+    // relevant reactions are those targeted at anyone in that visible set.
+    const fs = await db.select().from(friendships).where(
+      and(or(eq(friendships.senderId, userId), eq(friendships.receiverId, userId)), eq(friendships.status, 'accepted')),
+    );
+    const friendIds = fs.map(f => (f.senderId === userId ? f.receiverId : f.senderId));
+    const visibleIds = Array.from(new Set([userId, ...friendIds]));
+    const since = new Date(Date.now() - EMOTE_WINDOW_MS);
+    const rows = await db.select().from(avatarEmotes).where(
+      and(gte(avatarEmotes.createdAt, since), inArray(avatarEmotes.recipientId, visibleIds)),
+    ).orderBy(avatarEmotes.createdAt);
+    return Promise.all(rows.map(async r => ({
+      ...r,
+      senderName: (await this.getUser(r.senderId))?.firstName || 'A friend',
+    })));
   }
 
   // ── Avatar ────────────────────────────────────────────────────────────

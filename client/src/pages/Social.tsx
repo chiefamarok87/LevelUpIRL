@@ -4,7 +4,8 @@ import { Link } from "wouter";
 import {
   Users, MessageSquare, Trophy, Search, UserPlus, Check, X,
   Send, ChevronLeft, Plus, LogIn, Gamepad2, Dumbbell, BookOpen,
-  Coffee, Music, Palette, Globe
+  Coffee, Music, Palette, Globe, Hand, Activity, PartyPopper,
+  Sparkles, Smile
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -52,6 +54,26 @@ const GROUP_ICONS = [
 ];
 
 const getGroupIcon = (name: string) => GROUP_ICONS.find(g => g.value === name)?.icon || Users;
+
+// Visual metadata for emote reactions, keyed by the cosmetic's `style`.
+const EMOTE_ICONS: Record<string, typeof Hand> = {
+  wave: Hand,
+  flex: Dumbbell,
+  dance: Music,
+  pushup: Activity,
+  celebrate: PartyPopper,
+  meditate: Sparkles,
+  highfive: Hand,
+  victory: Trophy,
+};
+const EMOTE_META = (style: string) => {
+  const item = COSMETICS.find(c => c.category === 'emote' && c.style === style);
+  return {
+    name: item?.name || style,
+    color: item?.color || '#3498DB',
+    Icon: EMOTE_ICONS[style] || Smile,
+  };
+};
 
 function initials(firstName?: string | null, lastName?: string | null) {
   return [(firstName || '')[0], (lastName || '')[0]].filter(Boolean).join('').toUpperCase() || '?';
@@ -252,6 +274,12 @@ export default function Social() {
   const myId: string = (authUser as any)?.id || (authUser as any)?.claims?.sub || '';
   const [myActiveEmote, setMyActiveEmote] = useState<string | null>(null);
 
+  // Transient floating reactions shown over avatars in the play space.
+  interface Reaction { key: string; targetId: string; emote: string; senderName: string; }
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const seenEmoteIds = useRef<Set<string>>(new Set());
+  const emotesInitialized = useRef(false);
+
   // ── Queries ────────────────────────────────────────────────────────────
   const { data: friendAvatars = [] } = useQuery<any[]>({
     queryKey: ['/api/avatar/friends'],
@@ -264,6 +292,12 @@ export default function Social() {
   const { data: myItems = [] } = useQuery<{ itemId: string }[]>({
     queryKey: ['/api/avatar/items'],
     enabled: isAuthenticated,
+  });
+
+  const { data: recentEmotes = [] } = useQuery<any[]>({
+    queryKey: ['/api/avatar/emotes'],
+    enabled: isAuthenticated,
+    refetchInterval: 3000,
   });
 
   const { data: friendships = [], refetch: refetchFriends } = useQuery<any[]>({
@@ -321,6 +355,33 @@ export default function Social() {
     onError: () => toast({ title: "Could not join group", variant: "destructive" }),
   });
 
+  const sendEmoteMutation = useMutation({
+    mutationFn: async ({ recipientId, emote }: { recipientId: string; emote: string }) => {
+      const res = await apiRequest('POST', '/api/avatar/emote', { recipientId, emote });
+      return res.json();
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['/api/avatar/emotes'] }); },
+    onError: (e: any) => toast({ title: e?.message || "Could not send emote", variant: "destructive" }),
+  });
+
+  // Turn newly-arrived persisted emotes into transient floating reactions. The
+  // first poll is used only to seed "seen" ids so we don't replay a backlog.
+  useEffect(() => {
+    if (!recentEmotes.length && !emotesInitialized.current) { emotesInitialized.current = true; return; }
+    const fresh = recentEmotes.filter((e: any) => !seenEmoteIds.current.has(e.id));
+    fresh.forEach((e: any) => seenEmoteIds.current.add(e.id));
+    if (!emotesInitialized.current) { emotesInitialized.current = true; return; }
+    if (fresh.length === 0) return;
+    const newReactions: Reaction[] = fresh.map((e: any) => ({
+      key: e.id, targetId: e.recipientId, emote: e.emote, senderName: e.senderName || 'A friend',
+    }));
+    setReactions(prev => [...prev, ...newReactions]);
+    const timer = setTimeout(() => {
+      setReactions(prev => prev.filter(r => !newReactions.some(nr => nr.key === r.key)));
+    }, 3800);
+    return () => clearTimeout(timer);
+  }, [recentEmotes]);
+
   // ── Derived data ───────────────────────────────────────────────────────
   const accepted  = friendships.filter((f: any) => f.status === 'accepted');
   const pending   = friendships.filter((f: any) => f.status === 'pending' && f.receiverId === myId);
@@ -337,6 +398,32 @@ export default function Social() {
     friendships.some((f: any) =>
       (f.senderId === userId || f.receiverId === userId) && f.status !== 'declined'
     );
+
+  // Floating reaction bubbles rendered over an avatar in the play space.
+  const ReactionOverlay = ({ targetId }: { targetId: string }) => {
+    const mine = reactions.filter(r => r.targetId === targetId);
+    if (mine.length === 0) return null;
+    return (
+      <div className="pointer-events-none absolute inset-x-0 -top-1 flex flex-col items-center" data-testid={`reactions-${targetId}`}>
+        {mine.map((r, idx) => {
+          const meta = EMOTE_META(r.emote);
+          const Icon = meta.Icon;
+          return (
+            <div
+              key={r.key}
+              className="emote-reaction absolute flex items-center gap-1 rounded-full bg-background/90 backdrop-blur-sm border border-border px-2 py-1 shadow-md whitespace-nowrap"
+              style={{ left: `${50 + (idx % 2 === 0 ? -1 : 1) * (8 + idx * 4)}%`, transform: 'translateX(-50%)' }}
+              data-testid={`reaction-${r.key}`}
+            >
+              <Icon className="w-3.5 h-3.5" style={{ color: meta.color }} />
+              <span className="text-[11px] font-semibold leading-none">{meta.name}</span>
+              <span className="text-[10px] text-muted-foreground leading-none">· {r.senderName}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   if (!isAuthenticated) {
     return (
@@ -694,7 +781,7 @@ export default function Social() {
 
           {/* ── Play Space Tab ── */}
           <TabsContent value="playspace" className="space-y-4">
-            <p className="text-sm text-muted-foreground">Your crew's hangout — see your friends' avatars socializing together.</p>
+            <p className="text-sm text-muted-foreground">Your crew's hangout — tap a friend's avatar to send them an emote, and watch reactions pop up live.</p>
 
             <div className="rounded-xl border border-border overflow-hidden"
               style={{ background: "linear-gradient(160deg, hsl(var(--card)) 0%, hsl(var(--primary) / 0.06) 100%)", minHeight: 300 }}>
@@ -704,11 +791,51 @@ export default function Social() {
                   {/* Accepted friends' avatars */}
                   {friendAvatars.filter((fa: any) => fa.config).map((fa: any) => {
                     const friendAppearance = resolveAvatarSocial(fa.config);
+                    const friendName = fa.user.firstName || fa.user.username;
                     return (
                       <div key={fa.user.id} className="flex flex-col items-center gap-2" data-testid={`playspace-friend-${fa.user.id}`}>
-                        <AvatarDisplay appearance={friendAppearance} size="md" />
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <button
+                              type="button"
+                              className="relative rounded-md hover-elevate active-elevate-2 p-1"
+                              data-testid={`button-emote-target-${fa.user.id}`}
+                            >
+                              <ReactionOverlay targetId={fa.user.id} />
+                              <AvatarDisplay appearance={friendAppearance} size="md" />
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-56 p-3" align="center">
+                            <p className="text-xs font-semibold mb-2">Emote at {friendName}</p>
+                            {myOwnedEmotes.length === 0 ? (
+                              <Link href="/avatar">
+                                <Button size="sm" variant="outline" className="w-full">Buy Emotes in Shop</Button>
+                              </Link>
+                            ) : (
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {myOwnedEmotes.map((item: any) => {
+                                  const Icon = EMOTE_ICONS[item.style] || Smile;
+                                  return (
+                                    <Button
+                                      key={item.id}
+                                      size="sm"
+                                      variant="outline"
+                                      className="justify-start gap-1.5"
+                                      disabled={sendEmoteMutation.isPending}
+                                      onClick={() => sendEmoteMutation.mutate({ recipientId: fa.user.id, emote: item.style })}
+                                      data-testid={`button-send-emote-${item.style}-${fa.user.id}`}
+                                    >
+                                      <Icon className="w-3.5 h-3.5" style={{ color: item.color }} />
+                                      <span className="text-xs truncate">{item.name}</span>
+                                    </Button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </PopoverContent>
+                        </Popover>
                         <div className="text-center">
-                          <p className="text-xs font-semibold">{fa.user.firstName || fa.user.username}</p>
+                          <p className="text-xs font-semibold">{friendName}</p>
                           <p className="text-xs text-muted-foreground">Lv {fa.user.currentLevel || 1}</p>
                         </div>
                       </div>
@@ -718,6 +845,7 @@ export default function Social() {
                   {/* My avatar (you) */}
                   <div className="flex flex-col items-center gap-2" data-testid="playspace-my-avatar">
                     <div className="relative">
+                      <ReactionOverlay targetId={myId} />
                       <AvatarDisplay
                         appearance={{ ...(myAvatarAppearance || resolveAppearance(null)), emote: myActiveEmote }}
                         size="lg" />
