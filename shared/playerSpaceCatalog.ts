@@ -104,14 +104,16 @@ export interface WidgetDef {
 
 // The avatar is rendered as a permanent hero banner at the top of the space
 // (not a draggable widget), so it is intentionally absent from this catalog.
+// Widgets are full-width horizontal panels: content lays out across the width
+// so it fits inside the box without scrolling. They stack vertically.
 export const WIDGETS: WidgetDef[] = [
-  { id: "quests",       name: "Quests",       icon: "Target",     description: "Today's habits and quests.",      defaultSize: { w: 6, h: 11, minW: 4, minH: 8 } },
-  { id: "stats",        name: "Stats",        icon: "BarChart3",  description: "Streak, XP and completions.",     defaultSize: { w: 6, h: 8, minW: 3, minH: 7 } },
-  { id: "mood",         name: "Mood",         icon: "Smile",      description: "Log and track your mood.",        defaultSize: { w: 4, h: 8, minW: 3, minH: 7 } },
-  { id: "achievements", name: "Achievements", icon: "Trophy",     description: "Badges and milestones.",          defaultSize: { w: 4, h: 9, minW: 4, minH: 8 } },
-  { id: "schedule",     name: "Schedule",     icon: "Clock",      description: "Time-block focus sessions.",      defaultSize: { w: 6, h: 10, minW: 4, minH: 8 } },
-  { id: "reflection",   name: "Reflection",   icon: "BookOpen",   description: "Daily journal entries.",          defaultSize: { w: 6, h: 9, minW: 4, minH: 7 } },
-  { id: "coach",        name: "AI Coach",     icon: "Sparkles",   description: "Personalized encouragement.",     defaultSize: { w: 4, h: 9, minW: 3, minH: 7 } },
+  { id: "quests",       name: "Quests",       icon: "Target",     description: "Today's habits and quests.",      defaultSize: { w: 12, h: 8, minW: 6, minH: 6 } },
+  { id: "stats",        name: "Stats",        icon: "BarChart3",  description: "Streak, XP and completions.",     defaultSize: { w: 12, h: 7, minW: 6, minH: 6 } },
+  { id: "mood",         name: "Mood",         icon: "Smile",      description: "Log and track your mood.",        defaultSize: { w: 12, h: 7, minW: 6, minH: 6 } },
+  { id: "achievements", name: "Achievements", icon: "Trophy",     description: "Badges and milestones.",          defaultSize: { w: 12, h: 6, minW: 6, minH: 5 } },
+  { id: "schedule",     name: "Schedule",     icon: "Clock",      description: "Time-block focus sessions.",      defaultSize: { w: 12, h: 8, minW: 6, minH: 6 } },
+  { id: "reflection",   name: "Reflection",   icon: "BookOpen",   description: "Daily journal entries.",          defaultSize: { w: 12, h: 7, minW: 6, minH: 6 } },
+  { id: "coach",        name: "AI Coach",     icon: "Sparkles",   description: "Personalized encouragement.",     defaultSize: { w: 12, h: 8, minW: 6, minH: 6 } },
 ];
 
 export const WIDGET_IDS = WIDGETS.map((w) => w.id);
@@ -120,17 +122,17 @@ export const WIDGET_IDS = WIDGETS.map((w) => w.id);
 
 export const DEFAULT_LAYOUTS: Record<string, WidgetLayoutItem[]> = {
   Default: [
-    { i: "quests",       x: 0, y: 0,  w: 6, h: 11, minW: 4, minH: 8 },
-    { i: "stats",        x: 6, y: 0,  w: 6, h: 8,  minW: 3, minH: 7 },
-    { i: "mood",         x: 0, y: 11, w: 4, h: 8,  minW: 3, minH: 7 },
-    { i: "achievements", x: 4, y: 11, w: 4, h: 9,  minW: 4, minH: 8 },
-    { i: "coach",        x: 8, y: 8,  w: 4, h: 9,  minW: 3, minH: 7 },
-    { i: "schedule",     x: 0, y: 20, w: 6, h: 10, minW: 4, minH: 8 },
-    { i: "reflection",   x: 6, y: 20, w: 6, h: 9,  minW: 4, minH: 7 },
+    { i: "quests",       x: 0, y: 0,  w: 12, h: 8, minW: 6, minH: 6 },
+    { i: "stats",        x: 0, y: 8,  w: 12, h: 7, minW: 6, minH: 6 },
+    { i: "mood",         x: 0, y: 15, w: 12, h: 7, minW: 6, minH: 6 },
+    { i: "achievements", x: 0, y: 22, w: 12, h: 6, minW: 6, minH: 5 },
+    { i: "coach",        x: 0, y: 28, w: 12, h: 8, minW: 6, minH: 6 },
+    { i: "schedule",     x: 0, y: 36, w: 12, h: 8, minW: 6, minH: 6 },
+    { i: "reflection",   x: 0, y: 44, w: 12, h: 7, minW: 6, minH: 6 },
   ],
   Minimal: [
-    { i: "quests", x: 0, y: 0, w: 8, h: 11, minW: 4, minH: 8 },
-    { i: "stats",  x: 8, y: 0, w: 4, h: 8,  minW: 3, minH: 7 },
+    { i: "quests", x: 0, y: 0, w: 12, h: 8, minW: 6, minH: 6 },
+    { i: "stats",  x: 0, y: 8, w: 12, h: 7, minW: 6, minH: 6 },
   ],
 };
 

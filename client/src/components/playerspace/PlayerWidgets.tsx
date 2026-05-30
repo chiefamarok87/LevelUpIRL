@@ -77,7 +77,7 @@ export function AchievementGrid({
   achievements: ReturnType<typeof deriveAchievements>;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {achievements.map((a) => {
         const Icon = a.icon;
         return (
@@ -197,9 +197,11 @@ export function WidgetBody({ id, ctx }: { id: string; ctx: WidgetCtx }) {
       return (
         <div className="space-y-3">
           <XPProgressBar current={ctx.dailyXP} max={300} label="Daily XP Goal" />
-          <StatsCard title="Current Streak" value={`${ctx.currentStreak} days`} icon={Flame} iconColor="text-chart-1" />
-          <StatsCard title="Total XP" value={ctx.totalXP.toLocaleString()} icon={Trophy} iconColor="text-primary" />
-          <StatsCard title="Completed Today" value={`${ctx.completedToday}/${ctx.habits.length}`} icon={Target} iconColor="text-chart-3" />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <StatsCard title="Current Streak" value={`${ctx.currentStreak} days`} icon={Flame} iconColor="text-chart-1" />
+            <StatsCard title="Total XP" value={ctx.totalXP.toLocaleString()} icon={Trophy} iconColor="text-primary" />
+            <StatsCard title="Completed Today" value={`${ctx.completedToday}/${ctx.habits.length}`} icon={Target} iconColor="text-chart-3" />
+          </div>
         </div>
       );
 
@@ -233,7 +235,7 @@ export function WidgetBody({ id, ctx }: { id: string; ctx: WidgetCtx }) {
 
     case "coach":
       return (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <AICoach
             habits={ctx.habits}
             completions={ctx.completions}
