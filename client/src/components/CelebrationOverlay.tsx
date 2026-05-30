@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Sparkles, Trophy, ChevronsUp } from "lucide-react";
 import AvatarDisplay from "@/components/AvatarDisplay";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { type AvatarAppearance } from "@shared/avatarCatalog";
 
 interface CelebrationOverlayProps {
@@ -10,24 +11,6 @@ interface CelebrationOverlayProps {
   level?: number;
   avatarAppearance?: AvatarAppearance | null;
   onDone: () => void;
-}
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return false;
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const handler = (e: MediaQueryListEvent) => setReduced(e.matches);
-    setReduced(mq.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
-
-  return reduced;
 }
 
 const CONFETTI_COLORS = [
@@ -59,7 +42,7 @@ export default function CelebrationOverlay({
   const isAll = variant === "all";
   const isLevelUp = variant === "levelup";
   const isCentered = isAll || isLevelUp;
-  const reducedMotion = usePrefersReducedMotion();
+  const { reducedMotion } = useReducedMotion();
   const duration = isLevelUp ? 4200 : isAll ? 3800 : 2600;
 
   const pieces = useMemo(() => {

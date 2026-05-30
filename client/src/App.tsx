@@ -10,7 +10,9 @@ import PlayerSpace from "@/pages/PlayerSpace";
 import SpaceView from "@/pages/SpaceView";
 import Social from "@/pages/Social";
 import AvatarPage from "@/pages/Avatar";
+import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
+import { ReducedMotionProvider } from "@/hooks/use-reduced-motion";
 
 function Router() {
   return (
@@ -20,6 +22,7 @@ function Router() {
       <Route path="/classic"     component={Home} />
       <Route path="/social"      component={Social} />
       <Route path="/avatar"      component={AvatarPage} />
+      <Route path="/settings"    component={Settings} />
       <Route path="/about"       component={Landing} />
       <Route component={NotFound} />
     </Switch>
@@ -29,10 +32,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <ReducedMotionProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </ReducedMotionProvider>
     </QueryClientProvider>
   );
 }

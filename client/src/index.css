@@ -572,7 +572,9 @@
 }
 .celebrate-levelup-badge { animation: celebrate-levelup-badge 0.7s cubic-bezier(.2,.8,.2,1) 0.15s both; }
 
-/* ── Reduced motion: calm the celebration + companion emotes ───── */
+/* ── Reduced motion: calm the celebration + companion emotes ─────
+   Honored for BOTH the OS `prefers-reduced-motion` preference and the
+   in-app "Reduce motion" toggle (which adds `.reduce-motion` to <html>). */
 @media (prefers-reduced-motion: reduce) {
   /* Celebration: drop confetti/scale/ring; the component also swaps to a
      gentle fade, but gate the keyframes here as a belt-and-suspenders. */
@@ -595,6 +597,26 @@
   .emote-victory {
     animation: none !important;
   }
+}
+
+/* Same calm experience, driven by the in-app toggle. */
+html.reduce-motion .celebrate-ring { animation: none; opacity: 0; }
+html.reduce-motion .celebrate-rays { animation: none; opacity: 0; }
+html.reduce-motion .celebrate-levelup-badge { animation: none; }
+html.reduce-motion [style*="celebrate-confetti-fall"] { display: none !important; }
+
+html.reduce-motion .emote-reaction,
+html.reduce-motion .emote-wave,
+html.reduce-motion .emote-dance,
+html.reduce-motion .emote-celebrate,
+html.reduce-motion .emote-flex,
+html.reduce-motion .emote-bow,
+html.reduce-motion .emote-powup,
+html.reduce-motion .emote-pushup,
+html.reduce-motion .emote-meditate,
+html.reduce-motion .emote-highfive,
+html.reduce-motion .emote-victory {
+  animation: none !important;
 }
 
 /* ── Player Space: glow + juice ───────────────── */

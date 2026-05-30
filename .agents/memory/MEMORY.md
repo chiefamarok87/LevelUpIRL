@@ -3,3 +3,4 @@
 - [Player Space avatar banner](player-space-avatar-banner.md) — avatar is a top hero banner, NOT a grid widget; keep it out of WIDGETS/DEFAULT_LAYOUTS.
 - [Testing OIDC-guarded routes](replit-oidc-route-testing.md) — inject req.user via header before registerRoutes to test real routes without the OIDC login flow.
 - [Celebration overlay variants](celebration-overlay.md) — CelebrationOverlay has quest/all/levelup variants; level-up detection uses a 1200ms readiness gate to avoid false fires on user-data load.
+- [Reduced motion handling](reduced-motion.md) — OS pref OR in-app toggle, combined in useReducedMotion ctx + html.reduce-motion class; CSS calm rules must stay duplicated in @media AND html.reduce-motion blocks.
