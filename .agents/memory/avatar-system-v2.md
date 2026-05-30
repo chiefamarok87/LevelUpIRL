@@ -38,6 +38,20 @@ Equipping is validated server-side two ways: `isItemUnlocked` (access) AND `isIt
 (the item's `category` must equal `SLOT_TO_LAYER[slot]`). Without the second check, an unlocked
 emote ID could be written into `equippedTop`, producing invalid/garbled render state.
 
+## AI companion + multiplayer presence
+The "AI companion" is the user's OWN avatar acting as coach (AICoach on Home), not a
+separate NPC — `coachName` uses the avatar's `avatarName`. It emotes via the shared
+`AvatarDisplay`/catalog: a transient reaction emote on quest completion (celebrate, or
+victory when all quests are cleared) that overrides a subtle persistent idle emote
+(meditate when all done, flex at streak >= 7). Multiplayer presence is the Social Play
+Space rendering friends' resolved avatars from `/api/avatar/friends`.
+**Why:** keeps one identity for the user and reuses the renderer; constantly-looping
+showy idles (e.g. rotating `wave`) are distracting, so idle is limited to subtle loops.
+**How to apply:** Reaction emotes must guard against the initial data hydration (0 → N
+on load) firing a false celebration — gate on a short post-mount "ready" delay. Emote
+animation classes in `index.css` loop `infinite`; never use a high-motion emote as a
+persistent idle.
+
 ## Other durable decisions
 - Currency: DB column / API field stays `gold`; UI copy says "Level Coins". Do not rename.
 - Rarity tiers are exactly five: common, uncommon, rare, epic, legendary (keep `RARITY_ORDER`,

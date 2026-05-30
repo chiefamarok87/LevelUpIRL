@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Bot, Sword, Shield, Star, Zap, RefreshCw, Flame, Target, UserCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,11 @@ import { type AvatarAppearance } from "@shared/avatarCatalog";
 // size="sm" renders at 84px wide (viewBox 0 0 200 340 → scale 0.42).
 // Head center is at (100, 58) in viewBox → (~42px, ~24px) rendered.
 // Shift so the head sits centered in the 48px circle.
-function AvatarPortrait({ appearance }: { appearance: AvatarAppearance }) {
+function AvatarPortrait({ appearance, emote }: { appearance: AvatarAppearance; emote?: string | null }) {
   return (
     <div className="w-12 h-12 rounded-full border border-border bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center">
       <div style={{ marginTop: -2, marginLeft: -18, pointerEvents: "none" }}>
-        <AvatarDisplay appearance={appearance} size="sm" />
+        <AvatarDisplay appearance={{ ...appearance, emote: emote ?? null }} size="sm" />
       </div>
     </div>
   );
@@ -165,10 +165,71 @@ export default function AICoach({
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [generated, setGenerated] = useState(false);
 
+  // ── Companion reactions ────────────────────────────────────────────────
+  // The companion emotes in two ways: a steady "idle" emote that reflects the
+  // user's current standing, and a transient "reaction" emote that fires when
+  // a quest is completed (overriding the idle one for a few seconds).
+  const completedCount = completions.length;
+  const totalQuests = habits.length;
+  const allDone = totalQuests > 0 && completedCount >= totalQuests;
+
+  // A gentle, persistent "alive" idle that reflects the user's standing. Kept to
+  // subtle loops only — a constantly rotating wave would be distracting.
+  const idleEmote = useMemo<string | null>(() => {
+    if (allDone) return "meditate";
+    if (streak >= 7) return "flex";
+    return null;
+  }, [allDone, streak]);
+
+  const [reactionEmote, setReactionEmote] = useState<string | null>(null);
+  const [reactionMessage, setReactionMessage] = useState<string | null>(null);
+  const prevCompleted = useRef(completedCount);
+  const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Avoid firing a reaction while the page's data is still hydrating (0 → N).
+  const ready = useRef(false);
+
+  const triggerReaction = (emote: string, message: string | null, ms = 4500) => {
+    setReactionEmote(emote);
+    setReactionMessage(message);
+    if (reactionTimer.current) clearTimeout(reactionTimer.current);
+    reactionTimer.current = setTimeout(() => {
+      setReactionEmote(null);
+      setReactionMessage(null);
+    }, ms);
+  };
+
+  // Detect a freshly completed quest and celebrate it.
+  useEffect(() => {
+    if (ready.current && completedCount > prevCompleted.current) {
+      const finishedEverything = totalQuests > 0 && completedCount >= totalQuests;
+      const onAStreak = streak >= 3;
+      triggerReaction(
+        finishedEverything ? "victory" : "celebrate",
+        finishedEverything
+          ? "Every quest cleared — legendary work today!"
+          : onAStreak
+            ? `Quest complete! That's a ${streak}-day streak burning bright.`
+            : "Quest complete! Keep that momentum rolling.",
+      );
+    }
+    prevCompleted.current = completedCount;
+  }, [completedCount, totalQuests, streak]);
+
+  useEffect(() => {
+    const t = setTimeout(() => { ready.current = true; }, 1200);
+    return () => {
+      clearTimeout(t);
+      if (reactionTimer.current) clearTimeout(reactionTimer.current);
+    };
+  }, []);
+
+  const activeEmote = reactionEmote ?? idleEmote;
+
   const generate = () => {
     const recs = buildRecommendations(habits, completions, streak, mood, level, inRecoveryMode);
     setRecommendations(recs);
     setGenerated(true);
+    triggerReaction("wave", null, 2500);
   };
 
   const coachName = avatarName ? `${avatarName}` : "AI Coach";
@@ -181,7 +242,7 @@ export default function AICoach({
           <div className="flex items-center gap-3">
             {/* Avatar portrait or fallback icon */}
             {avatarAppearance ? (
-              <AvatarPortrait appearance={avatarAppearance} />
+              <AvatarPortrait appearance={avatarAppearance} emote={activeEmote} />
             ) : (
               <div className="w-10 h-10 rounded-lg bg-chart-2/15 flex items-center justify-center shrink-0">
                 <Bot className="w-5 h-5 text-chart-2" />
@@ -189,7 +250,12 @@ export default function AICoach({
             )}
             <div>
               <h3 className="font-semibold text-base">{coachName}</h3>
-              <p className="text-xs text-muted-foreground">{coachSubtitle}</p>
+              <p
+                className={`text-xs ${reactionMessage ? "text-chart-3 font-medium" : "text-muted-foreground"}`}
+                data-testid="text-coach-subtitle"
+              >
+                {reactionMessage ?? coachSubtitle}
+              </p>
             </div>
           </div>
           <Button
@@ -206,7 +272,7 @@ export default function AICoach({
         {avatarAppearance && !generated && (
           <div className="flex items-start gap-3 bg-muted/30 rounded-md p-3">
             <div className="shrink-0 mt-0.5">
-              <AvatarDisplay appearance={avatarAppearance} size="sm" />
+              <AvatarDisplay appearance={{ ...avatarAppearance, emote: activeEmote }} size="sm" />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-medium">
