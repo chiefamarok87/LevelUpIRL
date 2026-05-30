@@ -3,7 +3,9 @@ name: Reduced motion handling
 description: How reduced-motion is sourced, combined, and applied to calm celebration/emote animations
 ---
 
-Reduced motion has TWO sources that are OR'd together: the OS `prefers-reduced-motion: reduce` media query and an in-app toggle (localStorage key `level-up-irl-reduce-motion`). Both live in the `ReducedMotionProvider` / `useReducedMotion()` context; components must read `reducedMotion` from that context, not their own matchMedia.
+Reduced motion has TWO sources that are OR'd together: the OS `prefers-reduced-motion: reduce` media query and an in-app toggle. Both live in the `ReducedMotionProvider` / `useReducedMotion()` context; components must read `reducedMotion` from that context, not their own matchMedia.
+
+The in-app toggle is persisted per-account on `users.reduceMotion` (server-side, via `PATCH /api/auth/user/preferences`) so it follows signed-in players across devices. localStorage (`level-up-irl-reduce-motion`) is a fallback/cache: it seeds initial state to avoid flicker for guests and returning devices, and the account value (from `useAuth().user.reduceMotion`) overwrites it once loaded. Source-of-truth precedence: account value when signed in, else localStorage.
 
 **Why:** Many players can't change OS settings (shared/work devices), so the app needs its own switch, but it must still respect the OS preference.
 

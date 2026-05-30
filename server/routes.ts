@@ -3,6 +3,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage, SHOP_ITEMS } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { z } from "zod";
 import { insertHabitSchema, insertDailyCompletionSchema, insertMoodSchema, insertReflectionSchema, insertGroupSchema, playerSpace } from "@shared/schema";
 import { COSMETICS, COSMETICS_BY_ID, isItemUnlocked, isItemPurchasable, isItemValidForSlot, EQUIP_SLOTS, EDITABLE_CONFIG_KEYS } from "@shared/avatarCatalog";
 import { BACKGROUNDS_BY_ID, THEMES_BY_ID, DECORATIONS_BY_ID, WIDGET_IDS, isUnlocked as isPsUnlocked, isValidHslTriplet, defaultPlayerSpace } from "@shared/playerSpaceCatalog";
@@ -95,6 +96,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       res.json(await storage.getUser(req.user.claims.sub));
     } catch (e) { res.status(500).json({ message: "Failed to fetch user" }); }
+  });
+
+  app.patch('/api/auth/user/preferences', isAuthenticated, async (req: any, res) => {
+    try {
+      const { reduceMotion } = z.object({ reduceMotion: z.boolean() }).parse(req.body);
+      res.json(await storage.setReduceMotion(req.user.claims.sub, reduceMotion));
+    } catch (e: any) { res.status(400).json({ message: e.message }); }
   });
 
   // ── Habits ────────────────────────────────────────────────────────────

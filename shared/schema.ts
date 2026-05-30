@@ -37,6 +37,7 @@ export const users = pgTable("users", {
   lastActiveDate: date("last_active_date"),
   inRecoveryMode: boolean("in_recovery_mode").notNull().default(false),
   recoveryUntil: date("recovery_until"),
+  reduceMotion: boolean("reduce_motion").notNull().default(false),
   emotesSeenAt: timestamp("emotes_seen_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

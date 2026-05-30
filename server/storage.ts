@@ -42,6 +42,7 @@ export interface IStorage {
   awardBonusXP(userId: string, xp: number): Promise<User>;
   awardGold(userId: string, gold: number): Promise<User>;
   spendGold(userId: string, gold: number): Promise<User>;
+  setReduceMotion(userId: string, reduceMotion: boolean): Promise<User>;
   // Habits
   createHabit(habit: InsertHabit): Promise<Habit>;
   getUserHabits(userId: string): Promise<Habit[]>;
@@ -150,6 +151,11 @@ export class DatabaseStorage implements IStorage {
     if (!current) throw new Error("User not found");
     if (current.gold < gold) throw new Error("Not enough gold");
     const [u] = await db.update(users).set({ gold: current.gold - gold, updatedAt: new Date() }).where(eq(users.id, userId)).returning();
+    return u;
+  }
+
+  async setReduceMotion(userId: string, reduceMotion: boolean): Promise<User> {
+    const [u] = await db.update(users).set({ reduceMotion, updatedAt: new Date() }).where(eq(users.id, userId)).returning();
     return u;
   }
 
